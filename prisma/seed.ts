@@ -21,6 +21,7 @@ const genPw = () => `Isg-${crypto.randomBytes(9).toString("base64url")}7`;
 const SUPER_EMAIL = (process.env.SUPER_ADMIN_EMAIL || "owner@isagi.local").toLowerCase();
 const SUPER_PW = process.env.SUPER_ADMIN_PASSWORD || genPw();
 const DEMO_PW = process.env.DEMO_PASSWORD || genPw();
+process.env.DEMO_PASSWORD = DEMO_PW; // demo-extra.ts aynı şifreyi kullanır
 
 // Deterministik rastgelelik (tekrar çalıştırmalarda benzer veri)
 let seed = 42;
@@ -541,6 +542,7 @@ async function main() {
     `Alıcı personeli  : alici.personel@demo.isagi.local / ${DEMO_PW}`,
     `Tedarikçi        : tedarikci@demo.isagi.local / ${DEMO_PW}   → /isagi/giris?tur=toptanci`,
     `Tedarikçi pers.  : tedarikci.personel@demo.isagi.local / ${DEMO_PW}`,
+    `Deneme alıcı firma: deneme@isagi.local / ${DEMO_PW}`,
     `Diğer demo firmalar: alici2..10@demo.isagi.local, tedarikci2..10@demo.isagi.local, basvuru1..4@demo.isagi.local (aynı demo şifresi)`,
   ].join("\n");
   fs.writeFileSync(".demo-credentials.txt", creds + "\n", { mode: 0o600 });

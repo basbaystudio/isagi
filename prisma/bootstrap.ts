@@ -10,7 +10,9 @@ const db = new PrismaClient();
   const users = await db.user.count();
   await db.$disconnect();
   if (users > 0) {
-    console.log(`[bootstrap] Veritabanında ${users} kullanıcı var; demo verisi yüklenmedi.`);
+    console.log(`[bootstrap] Veritabanında ${users} kullanıcı var; temel demo verisi yeniden yüklenmedi.`);
+    // Ek demo kayıtları (eksikse eklenir, varsa atlanır)
+    execSync("tsx prisma/demo-extra.ts", { stdio: "inherit", env: process.env });
     return;
   }
   if (!process.env.SUPER_ADMIN_PASSWORD) {
@@ -19,6 +21,7 @@ const db = new PrismaClient();
   }
   console.log("[bootstrap] Boş veritabanı: demo verisi yükleniyor…");
   execSync("tsx prisma/seed.ts", { stdio: "inherit", env: { ...process.env, SEED_ALLOW: "1" } });
+  execSync("tsx prisma/demo-extra.ts", { stdio: "inherit", env: process.env });
 })().catch((e) => {
   console.error("[bootstrap] hata", e);
   process.exit(1);
