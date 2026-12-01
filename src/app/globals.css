@@ -47,4 +47,5 @@
   .tbl th { @apply whitespace-nowrap bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500; }
   .tbl td { @apply border-t border-slate-100 px-4 py-3 align-middle; }
   .tbl tbody tr:hover { @apply bg-slate-50/60; }
+  .tbl .font-mono { @apply whitespace-nowrap; }
 }

@@ -320,7 +320,7 @@ async function main() {
     const p = i < 10 ? products[i % 4] : pick(products); // ilk 10 talep demo alıcı → demo tedarikçi
     const status = rfqStatuses[i % rfqStatuses.length];
     const qty = p.moq * int(1, 8);
-    const created = daysAgo(i < 10 ? int(1, 20) : int(1, 170));
+    const created = i < 3 ? daysAgo(0, 9 + i) : daysAgo(i < 10 ? int(1, 20) : int(1, 170));
     const rfq = await db.quoteRequest.create({
       data: {
         buyerId: buyer.id, supplierId: p.supplierId, productId: p.id, createdById: usersByCompany.get(buyer.id)?.id, title: `${p.name.replace(" (Demo)", "")} alımı`, quantity: qty, unit: p.unit,
@@ -334,7 +334,7 @@ async function main() {
     const q = await db.quote.create({
       data: {
         requestId: rfq.id, supplierId: p.supplierId, unitPrice, totalPrice: Math.round(unitPrice * qty * 100) / 100, leadTimeDays: int(3, 21), paymentTerms: pick(["Peşin", "30 gün vadeli", "%50 peşin, %50 teslimatta", "60 gün vadeli çek"]),
-        validUntil: daysAhead(int(5, 30)), notes: "Nakliye fiyata dahildir. Fiyatlar KDV hariçtir.", status: qStatus, respondedAt: qStatus === "SENT" ? null : new Date(created.getTime() + 3 * 864e5), createdAt: new Date(created.getTime() + 864e5),
+        validUntil: daysAhead(int(5, 30)), notes: "Nakliye fiyata dahildir. Fiyatlar KDV hariçtir.", status: qStatus, respondedAt: qStatus === "SENT" ? null : new Date(created.getTime() + 3 * 864e5), createdAt: new Date(Math.min(created.getTime() + (i < 3 ? 3600e3 : 864e5), Date.now())),
         buyerCancelledAt: qStatus === "REJECTED" && i % 3 === 0 ? new Date(created.getTime() + 4 * 864e5) : null, buyerCancelReason: qStatus === "REJECTED" && i % 3 === 0 ? "Bütçe revizyonu nedeniyle alım ertelendi." : null,
       },
     });

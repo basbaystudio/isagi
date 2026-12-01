@@ -1,12 +1,11 @@
 "use client";
 import {
   createContext,
-  useActionState,
   useContext,
   useEffect,
   useRef,
   useState,
-  startTransition,
+  useTransition,
   type ReactNode,
   type InputHTMLAttributes,
   type SelectHTMLAttributes,
@@ -46,24 +45,27 @@ export function ActionForm({
   onSuccess?: (s: ActionState) => void;
   id?: string;
 }) {
-  const [state, run, pending] = useActionState(action, undefined);
+  const [pending, start] = useTransition();
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const ref = useRef<HTMLFormElement>(null);
   const router = useRouter();
-  const lastTs = useRef<number | undefined>(undefined);
 
-  useEffect(() => {
-    if (!state?.ts || state.ts === lastTs.current) return;
-    lastTs.current = state.ts;
-    if (state.message) toast(state.message, state.ok ? "success" : "error");
-    if (state.ok) {
-      if (resetOnSuccess) ref.current?.reset();
-      onSuccess?.(state);
-      if (redirectTo) router.push(redirectTo);
-    }
-  }, [state, resetOnSuccess, redirectTo, router, onSuccess]);
+  // Sonuç, bileşen yaşam döngüsünden bağımsız ele alınır: başarılı işlemden sonra
+  // sayfa yenilendiğinde bu form kaldırılmış olsa bile bildirim gösterilir.
+  const run = (fd: FormData) =>
+    start(async () => {
+      const r = await action(undefined, fd);
+      if (r?.message) toast(r.message, r.ok ? "success" : "error");
+      setServerErrors(r && !r.ok ? r.fieldErrors ?? {} : {});
+      if (r?.ok) {
+        if (resetOnSuccess) ref.current?.reset();
+        onSuccess?.(r);
+        if (redirectTo) router.push(redirectTo);
+      }
+    });
 
-  const errors = { ...(state?.ok ? {} : state?.fieldErrors ?? {}), ...clientErrors };
+  const errors = { ...serverErrors, ...clientErrors };
 
   return (
     <ErrCtx.Provider value={{ errors, pending }}>
@@ -71,7 +73,7 @@ export function ActionForm({
         ref={ref}
         id={id}
         className={className}
-        noValidate={false}
+        noValidate={!!schema}
         onSubmit={(e) => {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
@@ -84,7 +86,7 @@ export function ActionForm({
             }
           }
           setClientErrors({});
-          startTransition(() => run(fd));
+          run(fd);
         }}
       >
         {children}
@@ -244,20 +246,10 @@ export function ActionButton({
   reason?: { label: string; required?: boolean; minLength?: number; placeholder?: string };
   extra?: ReactNode; // pencerede gösterilecek ek alanlar
 }) {
-  const [state, run, pending] = useActionState(action, undefined);
+  const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
+  const [reasonError, setReasonError] = useState<string | undefined>();
   const dlg = useRef<HTMLDialogElement>(null);
-  const lastTs = useRef<number | undefined>(undefined);
-
-  useEffect(() => {
-    if (!state?.ts || state.ts === lastTs.current) return;
-    lastTs.current = state.ts;
-    if (state.message) toast(state.message, state.ok ? "success" : "error");
-    if (state.ok) {
-      dlg.current?.close();
-      setOpen(false);
-    }
-  }, [state]);
 
   useEffect(() => {
     if (open) dlg.current?.showModal();
@@ -266,7 +258,15 @@ export function ActionButton({
   const needsDialog = !!(confirm || reason || extra);
   const submit = (fd: FormData) => {
     for (const [k, v] of Object.entries(fields)) fd.set(k, v);
-    startTransition(() => run(fd));
+    start(async () => {
+      const r = await action(undefined, fd);
+      if (r?.message) toast(r.message, r.ok ? "success" : "error");
+      setReasonError(r && !r.ok ? r.fieldErrors?.reason : undefined);
+      if (r?.ok) {
+        dlg.current?.close();
+        setOpen(false);
+      }
+    });
   };
 
   if (!needsDialog)
@@ -297,7 +297,7 @@ export function ActionButton({
                   {reason.label} {reason.required && <span className="text-red-500">*</span>}
                 </label>
                 <textarea id="reason-input" name="reason" rows={3} className="input" required={reason.required} minLength={reason.minLength} placeholder={reason.placeholder} />
-                {state && !state.ok && state.fieldErrors?.reason && <p className="mt-1 text-xs text-red-600">{state.fieldErrors.reason}</p>}
+                {reasonError && <p className="mt-1 text-xs text-red-600">{reasonError}</p>}
               </div>
             )}
             {extra}

@@ -17,7 +17,7 @@ export function Toaster() {
       const d = (e as CustomEvent).detail as Omit<T, "id">;
       const id = Date.now() + Math.random();
       setItems((s) => [...s, { ...d, id }]);
-      setTimeout(() => setItems((s) => s.filter((x) => x.id !== id)), 5000);
+      setTimeout(() => setItems((s) => s.filter((x) => x.id !== id)), d.message.length > 80 ? 20000 : 5000);
     };
     window.addEventListener("isagi-toast", h);
     return () => window.removeEventListener("isagi-toast", h);

@@ -23,7 +23,7 @@ export function LineSeries({ data, x, series, money, height = 260 }: { data: Row
       <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
         <CartesianGrid stroke="#eef2f7" vertical={false} />
         <XAxis dataKey={x} tick={AXIS} tickLine={false} axisLine={{ stroke: "#e2e8f0" }} />
-        <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={fmt(money)} width={money ? 80 : 40} />
+        <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={fmt(money)} width={money ? 80 : 56} />
         <Tooltip formatter={fmt(money)} cursor={{ stroke: "#94a3b8", strokeDasharray: "3 3" }} />
         {series.length > 1 && <Legend iconType="plainline" wrapperStyle={{ fontSize: 12 }} />}
         {series.map((s, i) => (
@@ -40,7 +40,7 @@ export function AreaSeries({ data, x, series, money, height = 260 }: { data: Row
       <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
         <CartesianGrid stroke="#eef2f7" vertical={false} />
         <XAxis dataKey={x} tick={AXIS} tickLine={false} axisLine={{ stroke: "#e2e8f0" }} />
-        <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={fmt(money)} width={money ? 80 : 40} />
+        <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={fmt(money)} width={money ? 80 : 56} />
         <Tooltip formatter={fmt(money)} />
         {series.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
         {series.map((s, i) => (
@@ -57,7 +57,7 @@ export function BarSeries({ data, x, series, money, stacked, height = 260 }: { d
       <BarChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={2} barCategoryGap="28%">
         <CartesianGrid stroke="#eef2f7" vertical={false} />
         <XAxis dataKey={x} tick={AXIS} tickLine={false} axisLine={{ stroke: "#e2e8f0" }} />
-        <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={fmt(money)} width={money ? 80 : 40} />
+        <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={fmt(money)} width={money ? 80 : 56} />
         <Tooltip formatter={fmt(money)} cursor={{ fill: "#f1f5f9" }} />
         {series.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
         {series.map((s, i) => (

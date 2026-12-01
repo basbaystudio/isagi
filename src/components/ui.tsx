@@ -190,7 +190,7 @@ export function ProductThumb({ src, name, category, className = "h-40" }: { src?
   if (src)
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={src} alt={name} className={`w-full bg-slate-50 object-cover ${className}`} />;
-  const h = [...(category ?? name)].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const h = [...name].reduce((a, c) => a + c.charCodeAt(0), 0);
   return (
     <div className={`flex w-full flex-col items-center justify-center bg-gradient-to-br ${PALETTE[h % PALETTE.length]} px-3 text-center text-white ${className}`}>
       <span className="text-2xl font-bold opacity-90">{initials(name)}</span>

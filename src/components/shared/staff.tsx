@@ -5,7 +5,7 @@ import { ActionButton, ActionForm, CheckboxGroup, Input, SubmitButton, type Acti
 type Action = (p: ActionState | undefined, fd: FormData) => Promise<ActionState>;
 
 /** Yeni personel formu; oluşturulan geçici şifreyi yalnızca bir kez gösterir. */
-export function NewStaffForm({ action, perms }: { action: Action; perms: { value: string; label: string }[] }) {
+export function NewStaffForm({ action, perms, schema = "staff" }: { action: Action; perms: { value: string; label: string }[]; schema?: "staff" | "adminStaff" }) {
   const [created, setCreated] = useState<Record<string, string> | null>(null);
   return (
     <>
@@ -16,7 +16,7 @@ export function NewStaffForm({ action, perms }: { action: Action; perms: { value
           <p className="mt-1 text-xs">Bu şifre yalnızca bir kez gösterilir. Personelinize güvenli bir kanaldan iletin; ilk girişte şifresini değiştirmesini isteyin.</p>
         </div>
       )}
-      <ActionForm action={action} schema="staff" resetOnSuccess onSuccess={(s) => setCreated(s.data ?? null)} className="space-y-3">
+      <ActionForm action={action} schema={schema} resetOnSuccess onSuccess={(s) => setCreated(s.data ?? null)} className="space-y-3">
         <Input name="name" label="Ad soyad" required />
         <Input name="email" type="email" label="E-posta" required />
         <Input name="title" label="Unvan" />
