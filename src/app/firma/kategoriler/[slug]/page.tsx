@@ -7,32 +7,9 @@ import { activeAdsForCategory, recordImpressions } from "@/lib/ads";
 import { fileUrl } from "@/lib/storage";
 import { withBase } from "@/lib/paths";
 import { ProductCard } from "@/components/product-card";
+import { AdBanner } from "@/components/ad-banner";
 import { Avatar, EmptyState, PageHeader, Pagination, Stars } from "@/components/ui";
 import { listParams, type SP } from "@/lib/list";
-
-type Ad = Awaited<ReturnType<typeof activeAdsForCategory>>[number];
-
-function Banner({ ad, size }: { ad: Ad; size: "lg" | "md" }) {
-  const href = withBase(`/api/ads/${ad.id}/click`);
-  if (ad.creativeFileId)
-    return (
-      <a href={href} className="relative block overflow-hidden rounded-xl">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={fileUrl(ad.creativeFileId)!} alt={ad.headline ?? ad.title} className={`w-full object-cover ${size === "lg" ? "h-40 sm:h-48" : "h-28"}`} />
-        <span className="absolute right-2 top-2 rounded bg-black/50 px-1.5 text-[10px] text-white">Reklam</span>
-      </a>
-    );
-  return (
-    <a href={href} className={`relative flex items-center justify-between gap-4 overflow-hidden rounded-xl bg-gradient-to-r from-navy-900 to-navy-700 px-6 text-white ${size === "lg" ? "py-8" : "py-5"}`}>
-      <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-brand-500/30 blur-2xl" />
-      <div className="relative">
-        <p className="text-[10px] uppercase tracking-wider text-navy-200">Reklam · {ad.supplier.name}</p>
-        <p className={`mt-1 font-bold ${size === "lg" ? "text-xl sm:text-2xl" : "text-lg"}`}>{ad.headline ?? ad.title}</p>
-      </div>
-      <span className="relative btn btn-accent shrink-0">İncele</span>
-    </a>
-  );
-}
 
 export default async function CategoryPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<SP> }) {
   await requireBuyerPage();
@@ -60,7 +37,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   return (
     <>
       <PageHeader title={cat.name} description={cat.parent ? `${cat.parent.name} kategorisi` : cat.description} back={{ href: "/firma/kategoriler", label: "Kategoriler" }} />
-      {top.map((a) => <div key={a.id} className="mb-6"><Banner ad={a} size="lg" /></div>)}
+      {top.map((a) => <div key={a.id} className="mb-6"><AdBanner ad={a} size="lg" /></div>)}
       {!cat.parentId && cat.children.length > 0 && (
         <div className="mb-6 flex flex-wrap gap-2">
           {cat.children.map((c) => <Link key={c.id} href={`/firma/kategoriler/${c.slug}`} className="btn btn-outline btn-sm">{c.name}</Link>)}
@@ -85,10 +62,10 @@ export default async function CategoryPage({ params, searchParams }: { params: P
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">{sponsored.map((a) => <ProductCard key={a.id} p={a.product!} href="" sponsoredId={a.id} />)}</div>
         </section>
       )}
-      {products.length === 0 ? <EmptyState title="Bu kategoride henüz ürün yok" description="İhtiyacınız için ihale oluşturarak tedarikçilerin size teklif vermesini sağlayabilirsiniz." action={<Link href="/firma/ihaleler/yeni" className="btn btn-primary">İhale oluştur</Link>} /> : (
+      {products.length === 0 ? <EmptyState title="Bu kategoride henüz ürün yok" description="İhtiyacınız için toptancılardan teklif talebi oluşturabilirsiniz." action={<Link href="/firma/teklif-talepleri/yeni" className="btn btn-primary">Teklif talebi oluştur</Link>} /> : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">{products.slice(0, half).map((p) => <ProductCard key={p.id} p={p} href={`/firma/urunler/${p.id}`} />)}</div>
-          {inline.length > 0 && <div className="my-6 grid gap-4 md:grid-cols-2">{inline.map((a) => <Banner key={a.id} ad={a} size="md" />)}</div>}
+          {inline.length > 0 && <div className="my-6 grid gap-4 md:grid-cols-2">{inline.map((a) => <AdBanner key={a.id} ad={a} size="md" />)}</div>}
           {featuredList.length > 0 && (
             <section className="my-6 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-amber-800">Öne çıkarılmış ürünler</h2>

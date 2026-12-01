@@ -30,6 +30,7 @@ export default async function BuyerLayout({ children }: { children: React.ReactN
     { href: "/firma/numuneler", label: "Numune Taleplerim", icon: "flask", perm: "samples" },
     { href: "/firma/siparisler", label: "Siparişlerim", icon: "cart", perm: "orders" },
     { href: "/firma/ihaleler", label: "İhaleler", icon: "gavel", perm: "tenders" },
+    { href: "/firma/katildigim-ihaleler", label: "Katıldığım İhaleler", icon: "list", perm: "tenders" },
     { href: "/firma/mesajlar", label: "Mesajlar", icon: "chat", perm: "messages", badge: msgs },
     { href: "/firma/favoriler", label: "Favorilerim", icon: "heart" },
     { href: "/firma/bildirimler", label: "Bildirimler", icon: "bell", badge: notifs },

@@ -13,7 +13,7 @@ import { applyAdAction } from "@/server/company-actions";
 export const metadata = { title: "Reklam Ver" };
 
 const TYPE_DESC: Record<string, string> = {
-  CATEGORY_TOP_BANNER: "Kategori sayfasının en üstünde geniş banner. En yüksek görünürlük.",
+  CATEGORY_TOP_BANNER: "Kategori banner’ı: ISAGI ana sayfasında sektör kartının üstünde; alıcı panelinde Kategoriler sayfasında, kategori sayfasının ve o kategoride yapılan ürün aramasının en üstünde gösterilir. En yüksek görünürlük.",
   CATEGORY_INLINE: "Kategori ürün listesinin ortasında yatay reklam alanı.",
   SPONSORED_PRODUCT: "Ürününüz kategori sayfasında ve ürün aramasında “Sponsorlu” olarak üstte gösterilir.",
   FEATURED_SUPPLIER: "Firmanız kategori sayfasında öne çıkan tedarikçiler arasında yer alır.",

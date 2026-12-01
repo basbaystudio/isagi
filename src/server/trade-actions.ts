@@ -285,16 +285,18 @@ export const createOrderFromBidAction = action(async (fd) => {
   assertApproved(u.company);
   const v = parse("order", fd);
   const bid = await db.tenderBid.findFirst({
-    where: { id: reqStr(fd, "bidId"), status: "WON", tender: { buyerId: u.company.id, status: "AWARDED" }, order: null },
+    // Kazanan teklif bu alıcıya ait olmalı; satıcı ihaleyi açan toptancıdır.
+    where: { id: reqStr(fd, "bidId"), status: "WON", bidderId: u.company.id, tender: { status: "AWARDED" }, order: null },
     include: { tender: true },
   });
   if (!bid) throw new UserError("Kazanan ihale teklifi bulunamadı veya zaten siparişe dönüştürülmüş.");
+  if (v.quantity > bid.quantity) throw new UserError(`Kazandığınız miktar ${bid.quantity} ${bid.tender.unit}; daha fazlası için sipariş oluşturulamaz.`, { quantity: `En fazla ${bid.quantity}.` });
   const fee = await prepareFee(u.company.id, "orderCreateFee");
   const unitPrice = toNum(bid.unitPrice);
   const order = await db.order.create({
     data: {
       buyerId: u.company.id,
-      supplierId: bid.supplierId,
+      supplierId: bid.tender.ownerId,
       tenderBidId: bid.id,
       createdById: u.id,
       productName: bid.tender.title,
@@ -303,14 +305,14 @@ export const createOrderFromBidAction = action(async (fd) => {
       unitPrice,
       totalAmount: money(unitPrice * v.quantity),
       deliveryAddress: v.deliveryAddress,
-      estimatedDelivery: v.estimatedDelivery ?? new Date(Date.now() + bid.leadTimeDays * 864e5),
+      estimatedDelivery: v.estimatedDelivery ?? bid.tender.estimatedDelivery ?? new Date(Date.now() + (bid.leadTimeDays ?? 14) * 864e5),
       paymentTerms: v.paymentTerms,
       notes: v.notes,
       status: "PENDING_APPROVAL",
       events: { create: [{ status: "CREATED", actorName: u.name, note: `İhale ${code("IH", bid.tender.no)} sonucu` }, { status: "PENDING_APPROVAL", actorName: "Sistem" }] },
     },
   });
-  await notifyCompany(bid.supplierId, "İhale sonucu sipariş oluşturuldu", `${code("SP", order.no)} – ${formatTL(order.totalAmount)}`, `/toptanci/siparisler/${order.id}`);
+  await notifyCompany(bid.tender.ownerId, "İhale sonucu sipariş oluşturuldu", `${code("SP", order.no)} – ${formatTL(order.totalAmount)}`, `/toptanci/siparisler/${order.id}`);
   const feeMsg = await recordFee(fee, u.id, code("SP", order.no));
   await audit(u, "order.create_from_tender", "Order", order.id, { bidId: bid.id, fee: fee.amount });
   await flash(`Sipariş (${code("SP", order.no)}) oluşturuldu.${feeMsg}`);

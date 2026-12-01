@@ -502,8 +502,9 @@ enum TenderStatus {
 model Tender {
   id                String       @id @default(cuid())
   no                Int          @unique @default(autoincrement())
-  buyerId           String
-  buyer             Company      @relation(fields: [buyerId], references: [id])
+  // İhaleyi açan toptancı (satıcı). Alıcı firmalar ihaleye teklif verir.
+  ownerId           String
+  owner             Company      @relation(fields: [ownerId], references: [id])
   createdById       String?
   title             String
   categoryId        String
@@ -512,6 +513,7 @@ model Tender {
   specs             String?
   quantity          Int
   unit              String
+  startPrice        Decimal?     @db.Decimal(14, 2) // isteğe bağlı başlangıç (taban) birim fiyatı
   deliveryRegion    String
   deadline          DateTime
   estimatedDelivery DateTime?
@@ -552,13 +554,15 @@ model TenderBid {
   id           String    @id @default(cuid())
   tenderId     String
   tender       Tender    @relation("TenderBids", fields: [tenderId], references: [id], onDelete: Cascade)
-  supplierId   String
-  supplier     Company   @relation(fields: [supplierId], references: [id])
+  // Teklifi veren alıcı firma
+  bidderId     String
+  bidder       Company   @relation(fields: [bidderId], references: [id])
   createdById  String?
-  unitPrice    Decimal   @db.Decimal(14, 2)
+  unitPrice    Decimal   @db.Decimal(14, 2) // alıcının önerdiği birim alım fiyatı
+  quantity     Int // alınmak istenen miktar
   totalPrice   Decimal   @db.Decimal(14, 2)
-  leadTimeDays Int
-  productSpecs String
+  leadTimeDays Int? // istenen teslim süresi (gün)
+  productSpecs String? // alıcının ek talepleri / şartları
   paymentTerms String?
   notes        String?
   status       BidStatus @default(SUBMITTED)
@@ -568,7 +572,7 @@ model TenderBid {
   wonTender Tender? @relation("AwardedBid")
   order     Order?
 
-  @@unique([tenderId, supplierId])
+  @@unique([tenderId, bidderId])
 }
 
 // ───────────────────────── Mesajlaşma ─────────────────────────

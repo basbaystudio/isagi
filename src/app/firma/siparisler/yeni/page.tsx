@@ -19,8 +19,10 @@ export default async function NewOrder({ searchParams }: { searchParams: Promise
     const q = await db.quote.findFirst({ where: { id: quoteId, status: "ACCEPTED", request: { buyerId: u.company.id } }, include: { request: true, supplier: true } });
     if (q) src = { title: q.request.title, supplier: q.supplier.name, qty: q.request.quantity, unit: q.request.unit, unitPrice: Number(q.unitPrice), lead: q.leadTimeDays, payment: q.paymentTerms, hidden: ["quoteId", q.id], ref: `Teklif ${code("TK", q.no)}` };
   } else if (bidId) {
-    const b = await db.tenderBid.findFirst({ where: { id: bidId, status: "WON", tender: { buyerId: u.company.id }, order: null }, include: { tender: true, supplier: true } });
-    if (b) src = { title: b.tender.title, supplier: b.supplier.name, qty: b.tender.quantity, unit: b.tender.unit, unitPrice: Number(b.unitPrice), lead: b.leadTimeDays, payment: b.paymentTerms ?? b.tender.paymentTerms, hidden: ["bidId", b.id], ref: `İhale ${code("IH", b.tender.no)}` };
+    // Kazanan teklif bu alıcıya ait olmalı; satıcı ihaleyi açan toptancıdır.
+    const b = await db.tenderBid.findFirst({ where: { id: bidId, status: "WON", bidderId: u.company.id, order: null }, include: { tender: { include: { owner: true } } } });
+    const lead = b ? b.leadTimeDays ?? (b.tender.estimatedDelivery ? Math.max(1, Math.ceil((b.tender.estimatedDelivery.getTime() - Date.now()) / 864e5)) : 14) : 14;
+    if (b) src = { title: b.tender.title, supplier: b.tender.owner.name, qty: b.quantity, unit: b.tender.unit, unitPrice: Number(b.unitPrice), lead, payment: b.paymentTerms ?? b.tender.paymentTerms, hidden: ["bidId", b.id], ref: `İhale ${code("IH", b.tender.no)}` };
   }
   if (!src) notFound();
   return (

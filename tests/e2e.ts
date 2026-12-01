@@ -281,46 +281,62 @@ async function main() {
     await toast(supplier, "Onaylandı");
   });
 
-  // ───── İhale
-  await step("Alıcı ihale oluşturuyor", async () => {
-    await buyer.goto(`${BASE}/firma/ihaleler/yeni`);
-    await buyer.fill('input[name="title"]', tenderTitle);
-    await buyer.selectOption('select[name="categoryId"]', { index: 1 });
-    await buyer.fill('textarea[name="description"]', "Uçtan uca test için kapalı teklif usulü ihale açıklaması.");
-    await buyer.fill('input[name="quantity"]', "500");
-    const d = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
-    await buyer.fill('input[name="deadline"]', d);
-    await buyer.fill('input[name="paymentTerms"]', "45 gün vadeli");
-    await buyer.setInputFiles('input[name="attachments"]', pdf);
-    await buyer.getByRole("button", { name: "İhaleyi yayınla" }).click();
-    await buyer.waitForURL(/\/firma\/ihaleler\/c/);
-  });
-  const tenderPath = () => new URL(buyer.url()).pathname.replace(/^\/isagi/, "").replace("/firma/", "/toptanci/");
+  // ───── İhale (toptancı açar, alıcı teklif verir)
   let tpath = "";
-  await step("Tedarikçi ihaleye kapalı teklif veriyor", async () => {
-    tpath = tenderPath();
-    await supplier.goto(`${BASE}${tpath}`);
-    await supplier.fill('input[name="unitPrice"]', "120");
-    await supplier.fill('input[name="leadTimeDays"]', "10");
-    await supplier.fill('textarea[name="productSpecs"]', "Şartnameye uygun ürün, sertifikalı.");
-    await supplier.getByRole("button", { name: "Kapalı teklif ver" }).click();
-    await toast(supplier, "kapalı zarf");
+  await step("Toptancı ihale açıyor", async () => {
+    await supplier.goto(`${BASE}/toptanci/ihaleler/yeni`);
+    await supplier.fill('input[name="title"]', tenderTitle);
+    await supplier.selectOption('select[name="categoryId"]', { index: 1 });
+    await supplier.fill('textarea[name="description"]', "Uçtan uca test için kapalı teklif usulü satış ihalesi açıklaması.");
+    await supplier.fill('input[name="quantity"]', "500");
+    await supplier.fill('input[name="startPrice"]', "100");
+    await supplier.fill('input[name="deadline"]', new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10));
+    await supplier.fill('input[name="paymentTerms"]', "%50 peşin");
+    await supplier.setInputFiles('input[name="attachments"]', pdf);
+    await supplier.getByRole("button", { name: "İhaleyi yayınla" }).click();
+    await supplier.waitForURL(/\/toptanci\/ihaleler\/c/);
+    tpath = new URL(supplier.url()).pathname.replace(/^\/isagi/, "");
   });
-  await step("Kapalı teklif: alıcı son tarihten önce fiyatı göremiyor", async () => {
-    await buyer.reload();
-    await buyer.getByText("Kapalı teklif").first().waitFor();
-    assert((await buyer.getByText("₺120,00").count()) === 0, "fiyat erken göründü");
+  await step("Alıcı firma ihale açamıyor (sayfa ve menü yok)", async () => {
+    const r = await buyer.goto(`${BASE}/firma/ihaleler/yeni`);
+    assert(r?.status() === 404, `status ${r?.status()}`);
   });
-  await step("Alıcı ihaleyi kapatıp kazananı gerekçeyle seçiyor", async () => {
-    await act(buyer, "Teklife kapat");
-    await toast(buyer, "teklife kapatıldı");
-    await buyer.reload();
-    await buyer.getByText("En düşük fiyat otomatik olarak kazanmaz").waitFor();
-    await act(buyer, "Kazanan seç", "Teslim süresi ve doğrulanmış tedarikçi olması nedeniyle seçildi.");
-    await toast(buyer, "Kazanan teklif belirlendi");
+  await step("Başlangıç fiyatının altındaki teklif reddediliyor", async () => {
+    await buyer.goto(`${BASE}${tpath.replace("/toptanci/", "/firma/")}`);
+    await buyer.fill('input[name="unitPrice"]', "90");
+    await buyer.getByRole("button", { name: "Kapalı teklif ver" }).click();
+    await toast(buyer, /başlangıç fiyatından/);
+  });
+  await step("Alıcı ihaleye kapalı teklif veriyor", async () => {
+    await buyer.fill('input[name="unitPrice"]', "120");
+    await buyer.fill('input[name="quantity"]', "300");
+    await buyer.getByRole("button", { name: "Kapalı teklif ver" }).click();
+    await toast(buyer, "kapalı zarf");
+  });
+  await step("Kapalı teklif: toptancı son tarihten önce fiyatı göremiyor", async () => {
+    await supplier.reload();
+    await supplier.getByText("Kapalı teklif").first().waitFor();
+    assert((await supplier.getByText("₺120,00").count()) === 0, "fiyat erken göründü");
+  });
+  await step("Toptancı ihaleyi kapatıp kazananı gerekçeyle seçiyor", async () => {
+    await act(supplier, "Teklife kapat");
+    await toast(supplier, "teklife kapatıldı");
+    await supplier.reload();
+    await supplier.getByText("En yüksek fiyat otomatik olarak kazanmaz").waitFor();
+    await act(supplier, "Kazanan seç", "Miktar ve ödeme koşulu uygun olduğu için seçildi.");
+    await toast(supplier, "Kazanan teklif belirlendi");
+  });
+  await step("Kazanan alıcı ihale sonucunda siparişi oluşturuyor", async () => {
+    await buyer.goto(`${BASE}${tpath.replace("/toptanci/", "/firma/")}`);
+    await buyer.getByText("bu ihaleyi kazandınız").waitFor();
+    await buyer.getByRole("link", { name: "Sipariş oluştur" }).click();
+    await buyer.fill('textarea[name="deliveryAddress"]', "Test Mah. Deneme Cad. No:1 Kadıköy İstanbul");
+    await buyer.getByRole("button", { name: "Siparişi oluştur" }).click();
+    await buyer.waitForURL(/\/firma\/siparisler\/c/);
+    await buyer.getByText("₺36.000,00").first().waitFor();
   });
 
-  await step("Standart pakette işlem ücreti bakiyeden düşülüyor (ihale oluşturma 100 TL)", async () => {
+  await step("Standart pakette işlem ücreti bakiyeden düşülüyor (ihaleye teklif 5 TL)", async () => {
     const p = await newCtx(browser);
     const creds = fs.readFileSync(".demo-credentials.txt", "utf8");
     const pw = creds.match(/alici@demo\.isagi\.local \/ (\S+)/)![1];
@@ -328,18 +344,23 @@ async function main() {
     await p.fill('input[name="email"]', "alici2@demo.isagi.local"); // Firma Standart (aktif)
     await p.fill('input[name="password"]', pw);
     await Promise.all([p.waitForURL(/\/firma/), p.click('button[type="submit"]')]);
-    await p.goto(`${BASE}/firma/ihaleler/yeni`);
-    await p.fill('input[name="title"]', `Ücret testi ${stamp}`);
-    await p.selectOption('select[name="categoryId"]', { index: 1 });
-    await p.fill('textarea[name="description"]', "İşlem ücreti testinin ihale açıklaması, yeterince uzun bir metin.");
-    await p.fill('input[name="quantity"]', "10");
-    await p.fill('input[name="deadline"]', new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10));
-    await p.fill('input[name="paymentTerms"]', "Peşin");
-    await p.getByRole("button", { name: "İhaleyi yayınla" }).click();
-    await toast(p, /İşlem ücreti ₺100,00 bakiyenizden düşüldü/);
+    await p.goto(`${BASE}/firma/ihaleler?q=oluklu`);
+    await p.getByRole("link", { name: /Stok fazlası oluklu koli/ }).first().click();
+    await p.fill('input[name="unitPrice"]', "12");
+    await p.fill('input[name="quantity"]', "1000");
+    await p.getByRole("button", { name: "Kapalı teklif ver" }).click();
+    await toast(p, /İşlem ücreti ₺5,00 bakiyenizden düşüldü/);
     await p.goto(`${BASE}/firma/bakiye?tur=TRANSACTION_FEE`);
-    await p.getByText("İhale oluşturma işlem ücreti (Firma Standart)").first().waitFor();
+    await p.getByText("İhaleye teklif verme işlem ücreti (Firma Standart)").first().waitFor();
     await p.close();
+  });
+  await step("Kategori banner'ları ana sayfada ve alıcı panelinde görünüyor", async () => {
+    const p = await newCtx(browser);
+    await p.goto(BASE);
+    assert((await p.locator('a[href*="/api/ads/"]').count()) >= 12, "ana sayfada 12 kategori banner'ı yok");
+    await p.close();
+    await buyer.goto(`${BASE}/firma/kategoriler`);
+    assert((await buyer.locator('a[href*="/api/ads/"]').count()) >= 12, "kategoriler sayfasında banner yok");
   });
 
   // ───── Admin yönetimi

@@ -43,8 +43,8 @@ export default async function Pricing() {
   const supplier = packages.filter((p) => p.audience === "SUPPLIER" || p.audience === "BOTH");
   const pick = (list: Package[], tier: string) => list.find((p) => p.tier === tier);
   const rows: [string, Package | undefined, Package | undefined, keyof Package][] = [
-    ["İhale oluşturma", pick(buyer, "STANDARD"), pick(buyer, "PREMIUM"), "tenderCreateFee"],
-    ["İhaleye teklif verme", pick(supplier, "STANDARD"), pick(supplier, "PREMIUM"), "tenderBidFee"],
+    ["İhale oluşturma", pick(supplier, "STANDARD"), pick(supplier, "PREMIUM"), "tenderCreateFee"],
+    ["İhaleye teklif verme", pick(buyer, "STANDARD"), pick(buyer, "PREMIUM"), "tenderBidFee"],
     ["Normal teklif talebi oluşturma", pick(buyer, "STANDARD"), pick(buyer, "PREMIUM"), "rfqCreateFee"],
     ["Normal teklif verme", pick(supplier, "STANDARD"), pick(supplier, "PREMIUM"), "quoteFee"],
     ["Sipariş oluşturma", pick(buyer, "STANDARD"), pick(buyer, "PREMIUM"), "orderCreateFee"],
@@ -58,7 +58,7 @@ export default async function Pricing() {
           <p className="mt-3 text-slate-500">Tüm paketlerde ücretsiz deneme süresi vardır. Deneme süresince işlem ücreti alınmaz; deneme sonrası aşağıdaki ücretler geçerlidir. Fiyatlara KDV dahil değildir.</p>
         </div>
 
-        {[["Firma (Alıcı) paketleri", "Ürün ve toptancı arayan, teklif ve ihale açan firmalar için", buyer], ["Toptancı paketleri", "Üretici, toptancı ve tedarikçiler için", supplier]].map(([title, desc, list]) => (
+        {[["Firma (Alıcı) paketleri", "Ürün ve toptancı arayan, teklif isteyen ve ihalelere katılan firmalar için", buyer], ["Toptancı paketleri", "Ürünlerini satan, teklif veren ve ihale açan üretici, toptancı ve tedarikçiler için", supplier]].map(([title, desc, list]) => (
           <section key={title as string} className="mt-14">
             <h2 className="text-2xl font-bold">{title as string}</h2>
             <p className="text-sm text-slate-500">{desc as string}</p>
@@ -96,7 +96,7 @@ export default async function Pricing() {
                 </tbody>
               </table>
             </div>
-            <p className="mt-2 text-xs text-slate-500">İşlem ücretleri firma bakiyesinden düşülür. İhale oluşturma, teklif talebi ve sipariş ücretleri alıcı firmaya; teklif verme ücretleri toptancıya uygulanır.</p>
+            <p className="mt-2 text-xs text-slate-500">İşlem ücretleri firma bakiyesinden düşülür. İhale oluşturma ve teklif verme ücretleri toptancıya; ihaleye teklif verme, teklif talebi ve sipariş oluşturma ücretleri alıcı firmaya uygulanır.</p>
           </section>
         </div>
 

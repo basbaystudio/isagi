@@ -18,7 +18,7 @@ export function PlanPicker({ plans, defaultType, defaultPlan }: { plans: PlanOpt
       <div>
         <p className="label">Firma türü <span className="text-red-500">*</span></p>
         <div className="grid gap-2 sm:grid-cols-2">
-          {[["BUYER", "Firma (Alıcı)", "Ürün ve toptancı arıyorum, teklif ve ihale açıyorum."], ["SUPPLIER", "Toptancı / Tedarikçi", "Üretici, toptancı veya distribütörüm; ürünlerimi satıyorum."]].map(([v, l, d]) => (
+          {[["BUYER", "Firma (Alıcı)", "Ürün ve toptancı arıyorum, teklif istiyor ve ihalelere katılıyorum."], ["SUPPLIER", "Toptancı / Tedarikçi", "Üretici, toptancı veya distribütörüm; ürünlerimi satıyor ve ihale açıyorum."]].map(([v, l, d]) => (
             <label key={v} className={`cursor-pointer rounded-xl border p-3 ${type === v ? "border-navy-700 bg-navy-50 ring-1 ring-navy-700" : "border-slate-200 hover:bg-slate-50"}`}>
               <input type="radio" name="type" value={v} checked={type === v} onChange={() => { setType(v); setPlan(""); }} className="sr-only" />
               <span className="block font-semibold text-navy-900">{l}</span>

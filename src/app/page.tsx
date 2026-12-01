@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { PublicFooter, PublicHeader } from "@/components/public-header";
 import { Icon } from "@/components/icons";
 import { formatNumber } from "@/lib/format";
+import { AdBanner } from "@/components/ad-banner";
+import { recordImpressions, topBannersByCategory } from "@/lib/ads";
 
 export const dynamic = "force-dynamic";
 
@@ -14,11 +16,13 @@ export default async function Home() {
     db.category.findMany({ where: { parentId: null, isActive: true }, orderBy: { sortOrder: "asc" }, include: { _count: { select: { children: true } } } }),
     db.tender.count({ where: { status: "OPEN" } }),
   ]);
+  const banners = await topBannersByCategory();
+  await recordImpressions([...banners.values()].map((a) => a.id));
 
   const steps = [
     ["search", "Ürün ve tedarikçi bulun", "Kategori, bölge, minimum sipariş ve doğrulama durumuna göre filtreleyin."],
     ["doc", "Teklif ve numune isteyin", "Tedarikçilerden kademeli fiyatlı teklif alın, numune talep edin."],
-    ["gavel", "İhale açın", "Kapalı teklif usulüyle tedarikçileri yarıştırın, fiyat dışı kriterlerle karar verin."],
+    ["gavel", "İhalelere katılın", "Toptancıların açtığı ürün ihalelerine kapalı zarf teklif verin, uygun fiyata toplu alım yapın."],
     ["cart", "Siparişi takip edin", "Onaydan teslimata kadar tüm süreci tek ekrandan yönetin."],
   ];
 
@@ -77,13 +81,20 @@ export default async function Home() {
         <section className="bg-slate-50 py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <h2 className="text-2xl font-bold">Sektörler</h2>
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {categories.map((c) => (
-                <div key={c.id} className="card p-4 text-center">
-                  <p className="font-semibold text-navy-900">{c.name}</p>
-                  <p className="text-xs text-slate-500">{c._count.children} alt kategori</p>
-                </div>
-              ))}
+            <p className="mt-1 text-sm text-slate-500">Her sektörün üzerindeki alan, o kategoride faaliyet gösteren toptancıların reklam alanıdır.</p>
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {categories.map((c) => {
+                const ad = banners.get(c.id);
+                return (
+                  <div key={c.id} className="card overflow-hidden">
+                    {ad ? <div className="p-2 pb-0"><AdBanner ad={ad} size="sm" /></div> : <div className="m-2 mb-0 flex h-20 items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">Bu kategoride reklam alanı müsait</div>}
+                    <div className="flex items-center justify-between p-4">
+                      <p className="font-semibold text-navy-900">{c.name}</p>
+                      <p className="text-xs text-slate-500">{c._count.children} alt kategori</p>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -92,7 +103,7 @@ export default async function Home() {
           <div className="grid gap-6 lg:grid-cols-3">
             {[
               ["shield", "Firma doğrulama", "Her firma vergi levhası ve ticaret sicil belgeleriyle ISAGI ekibi tarafından incelenir."],
-              ["gavel", "Kapalı teklif ihaleleri", "Tedarikçiler birbirlerinin fiyatlarını göremez. En düşük fiyat otomatik kazanmaz."],
+              ["gavel", "Kapalı teklif ihaleleri", "Toptancılar ürün partilerini ihaleye çıkarır; alıcılar birbirlerinin tekliflerini göremez. En yüksek teklif otomatik kazanmaz."],
               ["chart", "Güven ve risk yönetimi", "Tekrarlanan olumsuz davranışlar kanıta dayalı olarak takip edilir, firmalara itiraz hakkı tanınır."],
             ].map(([i, t, d]) => (
               <div key={t} className="flex gap-4">

@@ -31,7 +31,7 @@ export const BUYER_STAFF_PERMISSIONS = {
   rfq: "Teklif talepleri ve gelen teklifler",
   samples: "Numune talepleri",
   orders: "Siparişler",
-  tenders: "İhaleler",
+  tenders: "İhalelere katılım (teklif verme)",
   messages: "Mesajlar",
   finance: "Bakiye işlemleri",
 } as const;
@@ -39,7 +39,7 @@ export const BUYER_STAFF_PERMISSIONS = {
 export const SUPPLIER_STAFF_PERMISSIONS = {
   products: "Ürün yönetimi",
   quotes: "Teklif talepleri ve teklif verme",
-  tenders: "İhalelere katılım",
+  tenders: "İhale açma ve yönetimi",
   samples: "Numune talepleri",
   orders: "Siparişler",
   messages: "Mesajlar",

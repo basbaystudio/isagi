@@ -148,30 +148,30 @@ async function main() {
   const pkgBuyerStd = await PKG({
     name: "Firma Standart", slug: "firma-standart", audience: "BUYER", tier: "STANDARD", description: "Ürün ve toptancı arayan firmalar için temel paket.",
     monthlyFee: 149, yearlyFee: 1490, setupFee: 0, trialDays: 30, sortOrder: 1,
-    tenderCreateFee: 100, tenderBidFee: 0, rfqCreateFee: 0, quoteFee: 0, orderCreateFee: 100,
-    maxProducts: 0, maxStaff: 2, maxRfqPerMonth: 30, maxActiveTenders: 2,
-    features: ["Ürün ve toptancı arama (yazım hatasına duyarsız)", "Ücretsiz teklif talebi (ayda 30)", "İhale oluşturma: işlem başı 100 TL", "Sipariş oluşturma: işlem başı 100 TL", "2 kullanıcı", "E-posta destek"],
+    tenderCreateFee: 0, tenderBidFee: 5, rfqCreateFee: 0, quoteFee: 0, orderCreateFee: 100,
+    maxProducts: 0, maxStaff: 2, maxRfqPerMonth: 30, maxActiveTenders: 0,
+    features: ["Ürün ve toptancı arama (yazım hatasına duyarsız)", "Ücretsiz teklif talebi (ayda 30)", "İhalelere teklif verme: işlem başı 5 TL", "Sipariş oluşturma: işlem başı 100 TL", "2 kullanıcı", "E-posta destek"],
   });
   const pkgBuyerPrem = await PKG({
     name: "Firma Premium", slug: "firma-premium", audience: "BUYER", tier: "PREMIUM", isFeatured: true, description: "Yoğun tedarik yapan, ekibiyle çalışan firmalar için.",
     monthlyFee: 799, yearlyFee: 7990, setupFee: 0, trialDays: 30, sortOrder: 2,
-    tenderCreateFee: 50, tenderBidFee: 0, rfqCreateFee: 0, quoteFee: 0, orderCreateFee: 0,
-    maxProducts: 0, maxStaff: 10, maxRfqPerMonth: 500, maxActiveTenders: 20,
-    features: ["“Premium Alıcı” rozeti – toptancılar taleplerinizi öncelikli görür", "İhale oluşturma: işlem başı 50 TL (%50 indirimli)", "Sipariş oluşturma ücretsiz", "Ayda 500 teklif talebi, 20 aktif ihale", "10 kullanıcı ve yetkilendirme", "Öncelikli destek"],
+    tenderCreateFee: 0, tenderBidFee: 0, rfqCreateFee: 0, quoteFee: 0, orderCreateFee: 0,
+    maxProducts: 0, maxStaff: 10, maxRfqPerMonth: 500, maxActiveTenders: 0,
+    features: ["“Premium Alıcı” rozeti – toptancılar taleplerinizi öncelikli görür", "İhalelere teklif verme ücretsiz", "Sipariş oluşturma ücretsiz", "Ayda 500 teklif talebi", "10 kullanıcı ve yetkilendirme", "Öncelikli destek"],
   });
   const pkgSupStd = await PKG({
     name: "Toptancı Standart", slug: "toptanci-standart", audience: "SUPPLIER", tier: "STANDARD", description: "Ürünlerini platformda listelemek isteyen toptancılar için.",
     monthlyFee: 199, yearlyFee: 1990, setupFee: 0, trialDays: 30, sortOrder: 3,
-    tenderCreateFee: 0, tenderBidFee: 5, rfqCreateFee: 0, quoteFee: 5, orderCreateFee: 0,
-    maxProducts: 50, maxStaff: 2, maxRfqPerMonth: 0, maxActiveTenders: 0,
-    features: ["50 ürün listeleme", "Teklif verme: işlem başı 5 TL", "İhaleye teklif verme: işlem başı 5 TL", "Temel performans göstergeleri", "2 kullanıcı", "E-posta destek"],
+    tenderCreateFee: 100, tenderBidFee: 0, rfqCreateFee: 0, quoteFee: 5, orderCreateFee: 0,
+    maxProducts: 50, maxStaff: 2, maxRfqPerMonth: 0, maxActiveTenders: 3,
+    features: ["50 ürün listeleme", "Teklif verme: işlem başı 5 TL", "İhale açma: işlem başı 100 TL (3 aktif ihale)", "Temel performans göstergeleri", "2 kullanıcı", "E-posta destek"],
   });
   const pkgSupPrem = await PKG({
     name: "Toptancı Premium", slug: "toptanci-premium", audience: "SUPPLIER", tier: "PREMIUM", isFeatured: true, description: "Satışlarını büyütmek isteyen toptancı ve üreticiler için.",
     monthlyFee: 999, yearlyFee: 9990, setupFee: 0, trialDays: 30, sortOrder: 4,
-    tenderCreateFee: 0, tenderBidFee: 0, rfqCreateFee: 0, quoteFee: 0, orderCreateFee: 0,
-    maxProducts: 1000, maxStaff: 10, maxRfqPerMonth: 0, maxActiveTenders: 0,
-    features: ["“Premium Toptancı” rozeti", "Arama ve kategori sonuçlarında üst sıralarda", "1.000 ürün listeleme", "Teklif ve ihale teklifleri ücretsiz", "Grafikli performans raporları", "10 kullanıcı, öncelikli destek"],
+    tenderCreateFee: 50, tenderBidFee: 0, rfqCreateFee: 0, quoteFee: 0, orderCreateFee: 0,
+    maxProducts: 1000, maxStaff: 10, maxRfqPerMonth: 0, maxActiveTenders: 20,
+    features: ["“Premium Toptancı” rozeti", "Arama ve kategori sonuçlarında üst sıralarda", "1.000 ürün listeleme", "Teklif verme ücretsiz, ihale açma 50 TL (%50 indirimli, 20 aktif ihale)", "Grafikli performans raporları", "10 kullanıcı, öncelikli destek"],
   });
   const buyerPkgs = [pkgBuyerStd, pkgBuyerPrem];
   const supplierPkgs = [pkgSupStd, pkgSupPrem];
@@ -402,38 +402,7 @@ async function main() {
     await db.sampleRequest.create({ data: { buyerId: buyers[9].id, supplierId: p.supplierId, productId: p.id, quantity: 2, address: "Demo adres", status: "COMPLETED", feedback: "Uygun değil.", feedbackRating: 2, createdAt: daysAgo(int(5, 80)) } });
   }
 
-  // ── İhaleler
-  const tenders = [
-    { buyer: buyers[0], cat: "Gıda/Kuru Gıda", title: "Yıllık bakliyat tedariki (Demo)", qty: 2000, unit: "çuval", status: "OPEN" as const, deadline: daysAhead(10) },
-    { buyer: buyers[0], cat: "Temizlik/Endüstriyel Temizlik", title: "Şube temizlik malzemesi alımı (Demo)", qty: 500, unit: "bidon", status: "EVALUATION" as const, deadline: daysAgo(2) },
-    { buyer: buyers[2], cat: "Tekstil/Ev Tekstili", title: "Otel nevresim ve havlu yenileme (Demo)", qty: 1200, unit: "takım", status: "OPEN" as const, deadline: daysAhead(15) },
-    { buyer: buyers[3], cat: "İnşaat/Yalıtım", title: "Konut projesi taşyünü alımı (Demo)", qty: 8000, unit: "m²", status: "AWARDED" as const, deadline: daysAgo(20) },
-    { buyer: buyers[1], cat: "Ambalaj/Karton Kutu", title: "E-ticaret koli tedariki (Demo)", qty: 50000, unit: "adet", status: "OPEN" as const, deadline: daysAhead(7) },
-    { buyer: buyers[5], cat: "Makine ve Ekipman/Pompa ve Kompresör", title: "Fabrika kompresör yenileme (Demo)", qty: 2, unit: "adet", status: "CANCELLED" as const, deadline: daysAgo(30) },
-  ];
-  for (const t of tenders) {
-    const [main] = t.cat.split("/");
-    const tender = await db.tender.create({
-      data: {
-        buyerId: t.buyer.id, title: t.title, categoryId: subByKey.get(t.cat)!.id, description: `${t.title.replace(" (Demo)", "")} için kapalı teklif usulü ihale. Teklifler fiyat, teslim süresi ve kalite kriterlerine göre değerlendirilecektir.`,
-        specs: "Ürünler ilgili TSE / ISO standartlarına uygun olmalıdır. Teknik şartname ektedir.", quantity: t.qty, unit: t.unit, deliveryRegion: "Marmara", deadline: t.deadline, estimatedDelivery: new Date(t.deadline.getTime() + 30 * 864e5),
-        paymentTerms: "Teslimattan sonra 45 gün vadeli", specialTerms: "Teslimatlar 3 parti halinde yapılacaktır.", status: t.status, isDemo: true, createdAt: new Date(t.deadline.getTime() - 20 * 864e5),
-        cancelReason: t.status === "CANCELLED" ? "Bütçe onayı alınamadığı için iptal edildi." : null,
-      },
-    });
-    const bidders = suppliers.filter((s) => s.cat === main);
-    const extra = suppliers.filter((s) => s.cat !== main).slice(0, 2);
-    let won: string | null = null;
-    for (const [k, s] of [...bidders, ...extra].entries()) {
-      if (t.status === "CANCELLED" && k > 0) break;
-      const up = Math.round((100 + rnd() * 400) * 100) / 100;
-      const b = await db.tenderBid.create({
-        data: { tenderId: tender.id, supplierId: s.id, unitPrice: up, totalPrice: Math.round(up * t.qty * 100) / 100, leadTimeDays: int(7, 30), productSpecs: "Şartnameye tam uyumlu ürün, test raporları teslimatla birlikte sunulacaktır.", paymentTerms: "45 gün vade kabul edilir", status: t.status === "AWARDED" ? (k === 0 ? "WON" : "LOST") : "SUBMITTED" },
-      });
-      if (t.status === "AWARDED" && k === 0) won = b.id;
-    }
-    if (won) await db.tender.update({ where: { id: tender.id }, data: { awardedBidId: won, awardNote: "En düşük fiyat değil; teslim süresi ve geçmiş performans nedeniyle tercih edildi." } });
-  }
+  // ── İhaleler: toptancıların açtığı demo ihaleler prisma/demo-extra.ts içinde oluşturulur.
 
   // ── Reklam kampanyaları
   const adPlan: [number, AdSlotType, string, number, number][] = [
@@ -485,10 +454,6 @@ async function main() {
     if (!prem.has(q.supplierId)) await feeTx(q.supplierId, 5, "Teklif verme işlem ücreti (Toptancı Standart)", `TK-${String(q.no).padStart(6, "0")}`, q.createdAt);
   for (const o of await db.order.findMany({ select: { buyerId: true, no: true, createdAt: true } }))
     if (!prem.has(o.buyerId)) await feeTx(o.buyerId, 100, "Sipariş oluşturma işlem ücreti (Firma Standart)", `SP-${String(o.no).padStart(6, "0")}`, o.createdAt);
-  for (const t of await db.tender.findMany({ select: { buyerId: true, no: true, createdAt: true } }))
-    await feeTx(t.buyerId, prem.has(t.buyerId) ? 50 : 100, `İhale oluşturma işlem ücreti (${prem.has(t.buyerId) ? "Firma Premium" : "Firma Standart"})`, `IH-${String(t.no).padStart(6, "0")}`, t.createdAt);
-  for (const b of await db.tenderBid.findMany({ select: { supplierId: true, createdAt: true, tender: { select: { no: true } } } }))
-    if (!prem.has(b.supplierId)) await feeTx(b.supplierId, 5, "İhaleye teklif verme işlem ücreti (Toptancı Standart)", `IH-${String(b.tender.no).padStart(6, "0")}`, b.createdAt);
 
   // ── Mesajlar
   const convs: [number, number, string, string[]][] = [
@@ -522,9 +487,9 @@ async function main() {
   await db.notification.createMany({
     data: [
       { companyId: buyers[0].id, title: "Yeni teklif aldınız", body: "Anadolu Gıda Üretim A.Ş. (Demo) teklifinizi yanıtladı.", link: "/firma/gelen-teklifler" },
-      { companyId: buyers[0].id, title: "İhalenize yeni teklif geldi", body: "Yıllık bakliyat tedariki (Demo)", link: "/firma/ihaleler" },
+      { companyId: buyers[0].id, title: "İlgilendiğiniz kategoride yeni ihale", body: "Anadolu Gıda Üretim A.Ş. (Demo): 20 ton kırmızı mercimek", link: "/firma/ihaleler" },
       { companyId: suppliers[0].id, title: "Yeni teklif talebi", body: "Lezzet Restoran Zinciri (Demo) teklif talep etti.", link: "/toptanci/teklif-talepleri" },
-      { companyId: suppliers[0].id, title: "Kategorinizde yeni ihale", body: "Yıllık bakliyat tedariki (Demo)", link: "/toptanci/ihaleler" },
+      { companyId: suppliers[0].id, title: "İhalenize yeni teklif geldi", body: "20 ton kırmızı mercimek toplu satış (Demo)", link: "/toptanci/ihaleler" },
       { forAdmins: true, title: "Yeni firma başvurusu", body: "Yeni Nesil Plastik San. (Demo) kayıt oldu.", link: "/admin/dogrulama" },
       { forAdmins: true, title: "Yeni reklam başvurusu", body: "Başkent Yapı Malzemeleri (Demo)", link: "/admin/reklam-onaylari" },
     ],

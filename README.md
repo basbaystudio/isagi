@@ -104,7 +104,9 @@ Uçtan uca senaryonun kapsadığı işlemler:
 
 ## Modüller (özet)
 
-- **Alıcı Firma Paneli** (17 menü):
+- **İhale modeli:** İhaleyi **toptancı** açar (satmak istediği ürün partisi); **alıcı firmalar** kapalı zarf teklif verir. Toptancı kazananı gerekçesiyle seçer (en yüksek fiyat otomatik kazanmaz), kazanan alıcı siparişi oluşturur. Alıcı firmalar ihale açamaz.
+- **Kategori reklam banner'ları:** Her ana kategorinin üst banner'ı ISAGI ana sayfasında sektör kartının üstünde, alıcı panelinde Kategoriler sayfasında, kategori sayfasında ve o kategoride yapılan ürün aramasında gösterilir.
+- **Alıcı Firma Paneli** (18 menü):
   - Ürün ve firma araması: yazım hatasına dayanıklı, kategori bazlı liste, sponsorlu ürünler.
   - Teklif talepleri, gelen teklifler, numune, sipariş ve ihaleler (kapalı teklif, çok kriterli karşılaştırma).
   - Mesajlar, favoriler, bildirimler, üyelik, bakiye, firma bilgileri ve doğrulama belgeleri, personel/yetki, destek ve şikâyet.
@@ -132,8 +134,8 @@ Uçtan uca senaryonun kapsadığı işlemler:
 
 | İşlem (deneme sonrası) | Standart | Premium |
 |---|---|---|
-| İhale oluşturma | 100 TL | 50 TL |
-| İhaleye teklif verme | 5 TL | Ücretsiz |
+| İhale oluşturma (toptancı) | 100 TL | 50 TL |
+| İhaleye teklif verme (alıcı firma) | 5 TL | Ücretsiz |
 | Normal teklif talebi oluşturma | Ücretsiz | Ücretsiz |
 | Normal teklif verme | 5 TL | Ücretsiz |
 | Sipariş oluşturma | 100 TL | Ücretsiz |

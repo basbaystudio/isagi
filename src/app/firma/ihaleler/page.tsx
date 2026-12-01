@@ -1,42 +1,54 @@
 import Link from "next/link";
+import type { Prisma } from "@prisma/client";
 import { requireBuyerPage } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ListToolbar } from "@/components/list-toolbar";
-import { EmptyState, PageHeader, Pagination, StatusBadge, Table } from "@/components/ui";
-import { code, formatDate, formatNumber } from "@/lib/format";
-import { TENDER_STATUS, options } from "@/lib/labels";
-import { enumOrUndef, ilike, listParams, type SP } from "@/lib/list";
+import { Badge, EmptyState, PageHeader, Pagination, PremiumBadge, Table } from "@/components/ui";
+import { code, formatDateTime, formatNumber, formatTL } from "@/lib/format";
+import { ilike, listParams, type SP } from "@/lib/list";
+import { mainCategories } from "@/lib/catalog";
 
 export const metadata = { title: "İhaleler" };
 
-export default async function BuyerTenders({ searchParams }: { searchParams: Promise<SP> }) {
+export default async function OpenTenders({ searchParams }: { searchParams: Promise<SP> }) {
   const u = await requireBuyerPage("tenders");
   const sp = await searchParams;
-  const lp = listParams(sp, { sort: { tarih: "createdAt", son: "deadline", baslik: "title" }, defaultSort: "tarih:desc" });
-  const status = enumOrUndef(lp.get("durum"), TENDER_STATUS);
-  const where = { buyerId: u.company.id, ...(status ? { status } : {}), ...(lp.q ? { title: ilike(lp.q) } : {}) };
-  const [rows, total] = await Promise.all([
-    db.tender.findMany({ where, orderBy: lp.orderBy, skip: lp.skip, take: lp.take, include: { category: true, _count: { select: { bids: { where: { status: { not: "WITHDRAWN" } } } } } } }),
+  const lp = listParams(sp, { sort: { son: "deadline", tarih: "createdAt", miktar: "quantity" }, defaultSort: "son:asc" });
+  const cats = await mainCategories();
+  const kat = lp.get("kategori");
+  const mine = lp.get("ilgili") === "1";
+  const where: Prisma.TenderWhereInput = {
+    status: "OPEN",
+    deadline: { gt: new Date() },
+    ...(kat ? { category: { OR: [{ id: kat }, { parentId: kat }] } } : {}),
+    ...(mine ? { category: { parent: { name: { in: u.company.sectors } } } } : {}),
+    ...(lp.q ? { OR: [{ title: ilike(lp.q) }, { description: ilike(lp.q) }, { owner: { name: ilike(lp.q) } }] } : {}),
+  };
+  const [rows, total, myBids] = await Promise.all([
+    db.tender.findMany({ where, orderBy: lp.orderBy, skip: lp.skip, take: lp.take, include: { category: { include: { parent: true } }, owner: { select: { name: true, city: true, isPremium: true } } } }),
     db.tender.count({ where }),
+    db.tenderBid.findMany({ where: { bidderId: u.company.id, status: { not: "WITHDRAWN" } }, select: { tenderId: true } }),
   ]);
+  const bidSet = new Set(myBids.map((b) => b.tenderId));
   return (
     <>
-      <PageHeader title="İhaleler" description="Kapalı teklif usulü ihaleleriniz. Tedarikçiler birbirlerinin fiyatlarını göremez." actions={<Link href="/firma/ihaleler/yeni" className="btn btn-accent">Yeni ihale oluştur</Link>} />
-      <ListToolbar placeholder="İhale başlığı ara…" filters={[{ name: "durum", label: "Durum", options: options(TENDER_STATUS) }]} />
-      <Table
-        sp={sp}
-        cols={[{ label: "No" }, { label: "Başlık", sort: "baslik" }, { label: "Kategori" }, { label: "Miktar" }, { label: "Teklif" }, { label: "Son katılım", sort: "son" }, { label: "Durum" }]}
-        empty={<EmptyState title="Henüz ihale oluşturmadınız" description="Birden fazla tedarikçiden kapalı zarf usulüyle teklif almak için ihale açın." action={<Link href="/firma/ihaleler/yeni" className="btn btn-primary">İhale oluştur</Link>} />}
-      >
+      <PageHeader
+        title="İhaleler"
+        description="Toptancıların açtığı, teklife açık ihaleler. Kapalı teklif usulüyle çalışır: diğer alıcıların tekliflerini göremezsiniz, onlar da sizinkini göremez."
+        actions={<Link href="/firma/katildigim-ihaleler" className="btn btn-outline">Katıldığım ihaleler</Link>}
+      />
+      <ListToolbar placeholder="İhale, ürün veya toptancı ara…" filters={[{ name: "kategori", label: "Kategori", options: cats.map((c) => ({ value: c.id, label: c.name })) }, { name: "ilgili", label: "Kapsam", options: [{ value: "1", label: "Faaliyet alanlarımla ilgili" }] }]} sorts={[{ value: "son:asc", label: "Son tarihi yakın" }, { value: "tarih:desc", label: "En yeni" }, { value: "miktar:desc", label: "En yüksek miktar" }]} />
+      <Table sp={sp} cols={[{ label: "No" }, { label: "İhale" }, { label: "Toptancı" }, { label: "Kategori" }, { label: "Miktar", sort: "miktar" }, { label: "Başlangıç fiyatı" }, { label: "Son katılım", sort: "son" }, { label: "" }]} empty={<EmptyState title="Şu anda açık ihale yok" description="Faaliyet alanlarınızda yeni ihale açıldığında bildirim alırsınız." />}>
         {rows.map((t) => (
           <tr key={t.id}>
             <td className="font-mono text-xs">{code("IH", t.no)}</td>
             <td><Link className="link" href={`/firma/ihaleler/${t.id}`}>{t.title}</Link></td>
-            <td>{t.category.name}</td>
+            <td>{t.owner.name} {t.owner.isPremium && <PremiumBadge />}<p className="text-xs text-slate-500">{t.owner.city}</p></td>
+            <td className="text-xs">{t.category.parent?.name} › {t.category.name}</td>
             <td className="whitespace-nowrap">{formatNumber(t.quantity)} {t.unit}</td>
-            <td>{t._count.bids}</td>
-            <td className="whitespace-nowrap">{formatDate(t.deadline)}</td>
-            <td><StatusBadge map={TENDER_STATUS} value={t.status} /></td>
+            <td className="whitespace-nowrap">{t.startPrice ? formatTL(t.startPrice) : "—"}</td>
+            <td className="whitespace-nowrap">{formatDateTime(t.deadline)}</td>
+            <td>{bidSet.has(t.id) ? <Badge tone="green">Teklif verdiniz</Badge> : <Link href={`/firma/ihaleler/${t.id}`} className="btn btn-accent btn-sm">Teklif ver</Link>}</td>
           </tr>
         ))}
       </Table>

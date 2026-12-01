@@ -17,7 +17,7 @@ export default async function SupplierDashboard() {
     db.quote.count({ where: { supplierId: cid } }),
     db.sampleRequest.count({ where: { supplierId: cid, status: { in: ["CREATED", "IN_REVIEW", "APPROVED"] } } }),
     db.order.count({ where: { supplierId: cid, status: { in: ["PENDING_APPROVAL", "APPROVED", "PREPARING", "SHIPPED", "DISPUTED"] } } }),
-    db.tenderBid.count({ where: { supplierId: cid, status: { not: "WITHDRAWN" } } }),
+    db.tender.count({ where: { ownerId: cid, status: { in: ["OPEN", "EVALUATION"] } } }),
     db.adCampaign.aggregate({ where: { supplierId: cid }, _sum: { impressions: true, clicks: true } }),
     db.quoteRequest.findMany({ where: { supplierId: cid }, include: { buyer: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 6 }),
     db.notification.findMany({ where: { companyId: cid }, orderBy: { createdAt: "desc" }, take: 6 }),
@@ -34,7 +34,7 @@ export default async function SupplierDashboard() {
         <StatCard label="Verilen teklif" value={quotesSent} href="/toptanci/verilen-teklifler" />
         <StatCard label="Bekleyen numune" value={samplesPending} href="/toptanci/numuneler" />
         <StatCard label="Aktif sipariş" value={ordersActive} tone="green" href="/toptanci/siparisler" />
-        <StatCard label="Katılınan ihale" value={bids} href="/toptanci/katildigim-ihaleler" />
+        <StatCard label="Aktif ihalem" value={bids} href="/toptanci/ihaleler" />
         <StatCard label="Profil görüntülenme" value={formatNumber(u.company.profileViews)} href="/toptanci/raporlar" />
         <StatCard label="Reklam gösterimi" value={formatNumber(imp)} hint={`${formatNumber(clk)} tıklama · CTR ${imp ? formatPercent(clk / imp) : "—"}`} href="/toptanci/reklamlar" />
         <StatCard label="Teslim edilen satış" value={formatTL(revenue._sum.totalAmount)} tone="green" />
@@ -70,7 +70,7 @@ export default async function SupplierDashboard() {
         </Card>
       </div>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[["plus", "Ürün ekle", "/toptanci/urunler/yeni"], ["gavel", "Açık ihaleler", "/toptanci/ihaleler"], ["megaphone", "Reklam ver", "/toptanci/reklam-ver"], ["chart", "Raporlar", "/toptanci/raporlar"]].map(([i, l, h]) => (
+        {[["plus", "Ürün ekle", "/toptanci/urunler/yeni"], ["gavel", "İhale aç", "/toptanci/ihaleler/yeni"], ["megaphone", "Reklam ver", "/toptanci/reklam-ver"], ["chart", "Raporlar", "/toptanci/raporlar"]].map(([i, l, h]) => (
           <Link key={h} href={h} className="card flex items-center gap-3 p-4 hover:shadow-sm"><span className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600"><Icon name={i} /></span><span className="text-sm font-semibold text-navy-900">{l}</span></Link>
         ))}
       </div>

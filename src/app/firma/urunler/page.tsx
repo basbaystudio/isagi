@@ -11,6 +11,7 @@ import { buildQuery, listParams, type SP } from "@/lib/list";
 import { activeAdsForCategory, recordImpressions } from "@/lib/ads";
 import { searchProducts, searchSuppliers } from "@/lib/search";
 import { fileUrl } from "@/lib/storage";
+import { AdBanner } from "@/components/ad-banner";
 
 export const metadata = { title: "Ürün Ara" };
 
@@ -73,8 +74,10 @@ export default async function ProductSearch({ searchParams }: { searchParams: Pr
   ]);
   const matchedSuppliers = supplierHits.length ? await db.company.findMany({ where: { id: { in: supplierHits.map((h) => h.id) } }, select: { id: true, name: true, city: true, logoFileId: true, isPremium: true, sectors: true } }) : [];
 
-  const ads = main && lp.page === 1 ? (await activeAdsForCategory(main.id, ["SPONSORED_PRODUCT"])).filter((a) => a.product && a.product.status === "ACTIVE").slice(0, 2) : [];
-  await recordImpressions(ads.map((a) => a.id));
+  const catAds = main && lp.page === 1 ? await activeAdsForCategory(main.id, ["SPONSORED_PRODUCT", "CATEGORY_TOP_BANNER"]) : [];
+  const topBanner = catAds.find((a) => a.slot.type === "CATEGORY_TOP_BANNER");
+  const ads = catAds.filter((a) => a.slot.type === "SPONSORED_PRODUCT" && a.product && a.product.status === "ACTIVE").slice(0, 2);
+  await recordImpressions([...ads.map((a) => a.id), ...(topBanner ? [topBanner.id] : [])]);
 
   return (
     <>
@@ -121,6 +124,7 @@ export default async function ProductSearch({ searchParams }: { searchParams: Pr
           </ul>
         </aside>
         <div className="min-w-0">
+          {topBanner && <div className="mb-5"><AdBanner ad={topBanner} size="md" /></div>}
           {fuzzyOnly && <div className="mb-4"><Notice tone="info">“{lp.q}” için birebir eşleşme bulunamadı. Yazımına en yakın ürünler gösteriliyor.</Notice></div>}
           {matchedSuppliers.length > 0 && (
             <section className="mb-5">
@@ -143,8 +147,8 @@ export default async function ProductSearch({ searchParams }: { searchParams: Pr
           {items.length === 0 ? (
             <EmptyState
               title={lp.q ? `“${lp.q}” için ürün bulunamadı` : "Bu filtrelere uygun ürün bulunamadı"}
-              description="Farklı bir kelime deneyin, filtreleri azaltın veya ihtiyacınız için ihale açarak toptancıların size teklif vermesini sağlayın."
-              action={<Link href="/firma/ihaleler/yeni" className="btn btn-primary">İhale oluştur</Link>}
+              description="Farklı bir kelime deneyin, filtreleri azaltın veya toptancılardan genel bir teklif talebi oluşturun."
+              action={<Link href="/firma/teklif-talepleri/yeni" className="btn btn-primary">Teklif talebi oluştur</Link>}
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">

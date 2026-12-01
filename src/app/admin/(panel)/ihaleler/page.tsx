@@ -15,21 +15,21 @@ export default async function AdminTenders({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const lp = listParams(sp, { sort: { tarih: "createdAt", son: "deadline" }, defaultSort: "tarih:desc" });
   const status = enumOrUndef(lp.get("durum"), TENDER_STATUS);
-  const where: Prisma.TenderWhereInput = { ...(status ? { status } : {}), ...(lp.q ? { OR: [{ title: ilike(lp.q) }, { buyer: { name: ilike(lp.q) } }] } : {}) };
+  const where: Prisma.TenderWhereInput = { ...(status ? { status } : {}), ...(lp.q ? { OR: [{ title: ilike(lp.q) }, { owner: { name: ilike(lp.q) } }] } : {}) };
   const [rows, total] = await Promise.all([
-    db.tender.findMany({ where, orderBy: lp.orderBy, skip: lp.skip, take: lp.take, include: { buyer: { select: { name: true } }, category: true, _count: { select: { bids: true } } } }),
+    db.tender.findMany({ where, orderBy: lp.orderBy, skip: lp.skip, take: lp.take, include: { owner: { select: { name: true } }, category: true, _count: { select: { bids: true } } } }),
     db.tender.count({ where }),
   ]);
   return (
     <>
-      <PageHeader title="İhale Yönetimi" description="Tüm ihaleler. Kurallara aykırı ihaleleri gerekçeli olarak iptal edebilirsiniz." />
-      <ListToolbar placeholder="İhale veya alıcı…" filters={[{ name: "durum", label: "Durum", options: options(TENDER_STATUS) }]} />
-      <Table sp={sp} cols={[{ label: "No" }, { label: "İhale" }, { label: "Alıcı" }, { label: "Kategori" }, { label: "Miktar" }, { label: "Teklif" }, { label: "Son katılım", sort: "son" }, { label: "Durum" }]} empty={<EmptyState title="Kayıt yok" />}>
+      <PageHeader title="İhale Yönetimi" description="Toptancıların açtığı tüm ihaleler. Kurallara aykırı ihaleleri gerekçeli olarak iptal edebilirsiniz." />
+      <ListToolbar placeholder="İhale veya toptancı…" filters={[{ name: "durum", label: "Durum", options: options(TENDER_STATUS) }]} />
+      <Table sp={sp} cols={[{ label: "No" }, { label: "İhale" }, { label: "Toptancı (açan)" }, { label: "Kategori" }, { label: "Miktar" }, { label: "Teklif" }, { label: "Son katılım", sort: "son" }, { label: "Durum" }]} empty={<EmptyState title="Kayıt yok" />}>
         {rows.map((t) => (
           <tr key={t.id}>
             <td className="font-mono text-xs">{code("IH", t.no)}</td>
             <td><Link className="link" href={`/admin/ihaleler/${t.id}`}>{t.title}</Link></td>
-            <td>{t.buyer.name}</td>
+            <td>{t.owner.name}</td>
             <td>{t.category.name}</td>
             <td className="whitespace-nowrap">{formatNumber(t.quantity)} {t.unit}</td>
             <td>{t._count.bids}</td>

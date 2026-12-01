@@ -43,7 +43,7 @@ tests/                   Playwright tabanlı uçtan uca ve duman testleri
 - **Firma personeli** yetkileri: alıcıda `rfq`, `samples`, `orders`, `tenders`, `messages`, `finance`; tedarikçide `products`, `quotes`, `ads` vb. Firma sahibi tüm yetkilere sahiptir. Firma bilgileri, personel, abonelik ve risk itirazı yalnızca sahibine açıktır.
 - **Her sayfa** `requireBuyerPage` / `requireSupplierPage` / `requireAdminPage(perm)` çağırır. **Her Server Action** `requireBuyer` / `requireSupplier` / `requireAdmin(perm)` çağırır. Menüde gizlemek yalnızca kullanıcı deneyimi içindir.
 - **Veri izolasyonu:** firma kayıtları her sorguda oturumdaki firmanın kimliğiyle filtrelenir (`where: { id, buyerId: u.company.id }` vb.). Başka firmanın kaydına erişim 404 döner.
-- **Kapalı teklif:** tedarikçi sayfası diğer tekliflerin verisini hiç yüklemez. Alıcı, teklifleri ihale "değerlendirme" aşamasına geçtikten sonra görür.
+- **Kapalı teklif:** alıcı sayfası diğer tekliflerin verisini hiç yüklemez. İhaleyi açan toptancı, teklifleri ihale "değerlendirme" aşamasına geçtikten sonra görür.
 - **Risk kayıtları:** yalnızca `risk.view` / `risk.manage` yetkisi olan personel ve ilgili firmanın sahibi görebilir.
 - **Askıya alma:** firmanın tüm oturumları silinir; askıdaki firma kullanıcıları giriş yapamaz.
 
@@ -55,7 +55,7 @@ tests/                   Playwright tabanlı uçtan uca ve duman testleri
 | Teklif | SENT → ACCEPTED/REJECTED/EXPIRED/WITHDRAWN → CONVERTED | Kabul edilen teklifler arasından vazgeçme gerekçelidir ve risk sinyaline yansır |
 | Numune | CREATED → IN_REVIEW → APPROVED/REJECTED → SHIPPED → DELIVERED → FEEDBACK_PENDING → COMPLETED | |
 | Sipariş | PENDING_APPROVAL → APPROVED → PREPARING → SHIPPED → DELIVERED → COMPLETED · CANCELLED · DISPUTED | Geçiş tablosu: `trade-actions.ts → ORDER_FLOW`; uyuşmazlığı admin çözer |
-| İhale | OPEN → EVALUATION → AWARDED · CANCELLED | Kazanan gerekçeyle seçilir; en düşük fiyat otomatik kazanmaz |
+| İhale | OPEN → EVALUATION → AWARDED · CANCELLED | Toptancı açar (Tender.ownerId), alıcılar teklif verir (TenderBid.bidderId). Kazananı toptancı gerekçeyle seçer; en yüksek fiyat otomatik kazanmaz. Siparişi kazanan alıcı oluşturur |
 | Firma | NEW → IN_REVIEW → DOCS_REQUESTED → APPROVED/REJECTED → SUSPENDED | Geçişler ve notlar `CompanyStatusHistory` tablosunda tutulur |
 | Abonelik | TRIALING → PENDING_PAYMENT → ACTIVE → CANCELLED | Deneme süresi dolunca otomatik PENDING_PAYMENT'a geçer |
 | Reklam | PENDING_REVIEW → APPROVED → ACTIVE ⇄ PAUSED → COMPLETED · REJECTED · CANCELLED | Onayda müsaitlik ve bakiye tekrar kontrol edilir, ücret bakiyeden düşülür |

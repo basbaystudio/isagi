@@ -27,13 +27,13 @@ export async function SubscriptionPage({ companyId, type }: { companyId: string;
     db.product.count({ where: { supplierId: companyId, status: { not: "REMOVED" } } }),
     db.user.count({ where: { companyId, isActive: true } }),
     db.quoteRequest.count({ where: { buyerId: companyId, createdAt: { gte: monthStart() } } }),
-    db.tender.count({ where: { buyerId: companyId, status: { in: ["OPEN", "EVALUATION"] } } }),
+    db.tender.count({ where: { ownerId: companyId, status: { in: ["OPEN", "EVALUATION"] } } }),
     db.transaction.aggregate({ where: { companyId, type: "TRANSACTION_FEE", status: "COMPLETED" }, _sum: { revenue: true }, _count: true }),
   ]);
   const pending = all.find((s) => s.status === "PENDING_PAYMENT");
   const trial = sub && inTrial(sub);
   const daysLeft = trial && sub.trialEndsAt ? Math.ceil((sub.trialEndsAt.getTime() - Date.now()) / 864e5) : 0;
-  const feeKinds: FeeKind[] = type === "BUYER" ? ["tenderCreateFee", "rfqCreateFee", "orderCreateFee"] : ["tenderBidFee", "quoteFee"];
+  const feeKinds: FeeKind[] = type === "BUYER" ? ["tenderBidFee", "rfqCreateFee", "orderCreateFee"] : ["tenderCreateFee", "quoteFee"];
   return (
     <>
       <PageHeader title={type === "BUYER" ? "Üyelik Paketim" : "Abonelik Paketim"} description="Ücretsiz deneme süresince tüm paket özellikleri kullanılabilir ve işlem ücreti alınmaz." />
@@ -80,7 +80,7 @@ export async function SubscriptionPage({ companyId, type }: { companyId: string;
               {type === "SUPPLIER" && <Meter label="Ürün" used={products} max={sub.package.maxProducts} />}
               <Meter label="Kullanıcı" used={staff} max={sub.package.maxStaff} />
               {type === "BUYER" && <Meter label="Bu ay teklif talebi" used={rfqs} max={sub.package.maxRfqPerMonth} />}
-              {type === "BUYER" && <Meter label="Aktif ihale" used={tenders} max={sub.package.maxActiveTenders} />}
+              {type === "SUPPLIER" && <Meter label="Aktif ihale" used={tenders} max={sub.package.maxActiveTenders} />}
             </div>
           ) : <p className="text-sm text-slate-500">—</p>}
         </Card>

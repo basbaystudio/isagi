@@ -14,7 +14,7 @@ export default async function BuyerDashboard() {
     db.quote.count({ where: { request: { buyerId: cid }, status: "SENT" } }),
     db.sampleRequest.count({ where: { buyerId: cid, status: { in: ["CREATED", "IN_REVIEW", "APPROVED", "SHIPPED"] } } }),
     db.order.count({ where: { buyerId: cid, status: { in: ["PENDING_APPROVAL", "APPROVED", "PREPARING", "SHIPPED", "DELIVERED", "DISPUTED"] } } }),
-    db.tender.count({ where: { buyerId: cid, status: { in: ["OPEN", "EVALUATION"] } } }),
+    db.tenderBid.count({ where: { bidderId: cid, status: { in: ["SUBMITTED", "WON"] }, tender: { status: { in: ["OPEN", "EVALUATION", "AWARDED"] } } } }),
     db.quote.findMany({ where: { request: { buyerId: cid } }, include: { supplier: { select: { name: true } }, request: { select: { id: true, title: true } } }, orderBy: { createdAt: "desc" }, take: 5 }),
     db.order.findMany({ where: { buyerId: cid }, include: { supplier: { select: { name: true } } }, orderBy: { updatedAt: "desc" }, take: 5 }),
     db.notification.findMany({ where: { companyId: cid }, orderBy: { createdAt: "desc" }, take: 6 }),
@@ -23,7 +23,7 @@ export default async function BuyerDashboard() {
   const quick = [
     ["search", "Ürün ara", "/firma/urunler"],
     ["doc", "Teklif iste", "/firma/teklif-talepleri/yeni"],
-    ["gavel", "İhale oluştur", "/firma/ihaleler/yeni"],
+    ["gavel", "Açık ihaleler", "/firma/ihaleler"],
     ["building", "Tedarikçi bul", "/firma/tedarikciler"],
   ];
   return (
@@ -34,7 +34,7 @@ export default async function BuyerDashboard() {
         <StatCard label="Yanıt bekleyen teklif" value={quotesIn} tone="orange" href="/firma/gelen-teklifler" />
         <StatCard label="Bekleyen numune" value={samplesPending} href="/firma/numuneler" />
         <StatCard label="Aktif sipariş" value={ordersActive} tone="green" href="/firma/siparisler" />
-        <StatCard label="Aktif ihale" value={tendersJoined} href="/firma/ihaleler" />
+        <StatCard label="Katıldığım ihale" value={tendersJoined} href="/firma/katildigim-ihaleler" />
       </div>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {quick.map(([i, l, h]) => (

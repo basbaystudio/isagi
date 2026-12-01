@@ -79,3 +79,15 @@ export async function recordAdClick(campaignId: string) {
     update: { clicks: { increment: 1 } },
   });
 }
+
+/** Her ana kategori için yayındaki üst banner reklamı (kategori id → reklam). */
+export async function topBannersByCategory() {
+  const ads = await db.adCampaign.findMany({
+    where: { status: "ACTIVE", slot: { type: "CATEGORY_TOP_BANNER", isActive: true } },
+    include: { slot: { select: { categoryId: true } }, supplier: { select: { name: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  const map = new Map<string, (typeof ads)[number]>();
+  for (const a of ads) if (!map.has(a.slot.categoryId)) map.set(a.slot.categoryId, a);
+  return map;
+}

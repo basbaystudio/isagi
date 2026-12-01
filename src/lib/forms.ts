@@ -178,7 +178,8 @@ export const schemas = {
     specs: opt(5000),
     quantity: int("Miktar", 1),
     unit: req("Birim", 1, 20),
-    deliveryRegion: req("Teslimat bölgesi", 2, 80),
+    deliveryRegion: req("Teslimat / sevk bölgesi", 2, 80),
+    startPrice: optMoney,
     deadline: date("Son katılım tarihi"),
     estimatedDelivery: optDate,
     paymentTerms: req("Ödeme koşulları", 3, 300),
@@ -187,10 +188,14 @@ export const schemas = {
 
   bid: z.object({
     tenderId: req("İhale"),
-    unitPrice: money("Birim fiyat"),
-    leadTimeDays: int("Teslimat süresi", 1, 365),
-    productSpecs: req("Ürün özellikleri", 10, 3000),
+    unitPrice: money("Birim alım fiyatı"),
+    quantity: int("Alınmak istenen miktar", 1),
+    leadTimeDays: z
+      .union([z.literal(""), z.coerce.number().int().min(1, "En az 1 gün olmalıdır.").max(365)])
+      .optional()
+      .transform((v) => (v === "" || v === undefined ? undefined : Number(v))),
     paymentTerms: opt(300),
+    productSpecs: opt(3000),
     notes: opt(2000),
   }),
 

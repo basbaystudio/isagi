@@ -20,7 +20,7 @@ export default async function Reports() {
     monthly("Order", { where: Prisma.sql`"supplierId" = ${cid} AND status IN ('DELIVERED','COMPLETED')`, sum: "totalAmount" }),
     db.product.aggregate({ where: { supplierId: cid }, _sum: { views: true } }),
     db.quote.groupBy({ by: ["status"], where: { supplierId: cid }, _count: true }),
-    db.tenderBid.groupBy({ by: ["status"], where: { supplierId: cid }, _count: true }),
+    db.tender.groupBy({ by: ["status"], where: { ownerId: cid }, _count: true }),
     db.product.findMany({ where: { supplierId: cid }, orderBy: { views: "desc" }, take: 5, select: { name: true, views: true, _count: { select: { rfqs: true, orders: true } } } }),
     db.adCampaign.aggregate({ where: { supplierId: cid }, _sum: { impressions: true, clicks: true, totalPrice: true } }),
   ]);
@@ -38,7 +38,7 @@ export default async function Reports() {
         <StatCard label="Profil görüntülenme" value={formatNumber(u.company.profileViews)} />
         <StatCard label="Ürün görüntülenme" value={formatNumber(prodViews._sum.views)} />
         <StatCard label="Teklif kazanma oranı" value={decided ? formatPercent(won / decided) : "—"} hint={`${won} kabul / ${decided} sonuçlanan`} tone="green" />
-        <StatCard label="İhale kazanma" value={`${bc("WON")} / ${bc("WON") + bc("LOST")}`} tone="orange" />
+        <StatCard label="Sonuçlanan ihalelerim" value={`${bc("AWARDED")} / ${bidStats.reduce((a, x) => a + x._count, 0)}`} tone="orange" />
         <StatCard label="Reklam gösterimi" value={formatNumber(imp)} />
         <StatCard label="Reklam tıklaması" value={formatNumber(clk)} hint={`CTR ${imp ? formatPercent(clk / imp) : "—"}`} />
         <StatCard label="Reklam harcaması" value={formatTL(adStats._sum.totalPrice)} />
