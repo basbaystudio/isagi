@@ -7,7 +7,9 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url       = env("DATABASE_URL")
+  // Migration'lar için havuzsuz (direct) bağlantı. Vercel + Neon entegrasyonu bu değişkeni otomatik tanımlar.
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 // ───────────────────────── Kimlik & Yetki ─────────────────────────

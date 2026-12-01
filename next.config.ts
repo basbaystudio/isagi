@@ -14,6 +14,10 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_BASE_PATH: basePath },
   poweredByHeader: false,
   experimental: { serverActions: { bodySizeLimit: "12mb" } },
+  // Kök adres (ör. isagi.vercel.app/) uygulamanın yayın yoluna yönlenir.
+  async redirects() {
+    return basePath ? [{ source: "/", destination: basePath, basePath: false, permanent: false }] : [];
+  },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

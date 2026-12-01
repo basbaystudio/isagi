@@ -13,13 +13,16 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma migrate reset --force --skip-seed && tsx prisma/seed.ts",
     "test:e2e": "tsx tests/e2e.ts",
-    "test:smoke": "tsx tests/smoke.ts"
+    "test:smoke": "tsx tests/smoke.ts",
+    "postinstall": "prisma generate",
+    "vercel-build": "prisma migrate deploy && tsx prisma/bootstrap.ts && next build"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
+    "@vercel/blob": "^2.9.0",
     "bcryptjs": "^3.0.3",
     "next": "^15.5.29",
     "react": "^19.1.1",
