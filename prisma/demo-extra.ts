@@ -150,6 +150,7 @@ async function main() {
   }
 
   await v2TendersAndBanners();
+  await v3RiskyCompanies();
 
   // Kullanıcının deneme amaçlı kullanacağı alıcı firma
   const trialSlug = "deneme-alici-firma-demo";
@@ -248,6 +249,86 @@ async function v2TendersAndBanners() {
   }
   await db.systemSetting.create({ data: { key: "demo.v2", value: { appliedAt: new Date().toISOString() } } });
   console.log("[demo-extra] v2: ihale yönü, paket ücretleri ve kategori banner'ları uygulandı.");
+}
+
+/**
+ * v3 (tek seferlik): Risk ve Güven modülünü test etmek için farklı seviyelerde riskli demo firmalar.
+ * Her firmanın risk sinyalini gerçekten tetikleyen davranış kayıtları (yanıtsız talepler, iptaller, vazgeçilen teklifler,
+ * doğrulanmış şikâyet) ve gerekçeli risk kararı (RiskEvent) oluşturulur. Bir firmanın açık itirazı da vardır.
+ */
+async function v3RiskyCompanies() {
+  if (await db.systemSetting.findUnique({ where: { key: "demo.v3" } })) return;
+  const admin = await db.user.findFirst({ where: { role: "SUPER_ADMIN" } });
+  if (!admin) return;
+  const bySlug = (p: string) => db.company.findFirst({ where: { slug: { startsWith: p } } });
+  const buyers = await db.company.findMany({ where: { type: "BUYER", status: "APPROVED", isDemo: true, slug: { not: "deneme-alici-firma-demo" } }, orderBy: { no: "asc" } });
+  const mark = async (companyId: string, newLevel: "ATTENTION" | "HIGH" | "UNDER_REVIEW", reason: string, signals: string[], evidence?: string) => {
+    const c = await db.company.findUniqueOrThrow({ where: { id: companyId } });
+    const ev = await db.riskEvent.create({ data: { companyId, previousLevel: c.riskLevel, newLevel, reason, evidence, signals, actorId: admin.id, actorName: admin.name, createdAt: ago(3) } });
+    await db.company.update({ where: { id: companyId }, data: { riskLevel: newLevel } });
+    await db.notification.create({ data: { companyId, title: "Güven değerlendirmeniz güncellendi", body: "Detayları Firma Bilgileri sayfasında görüntüleyip itiraz edebilirsiniz.", link: c.type === "BUYER" ? "/firma/profil" : "/toptanci/profil" } });
+    return ev;
+  };
+
+  // 1) Toptancı – YÜKSEK RİSK: tedarikçi kaynaklı iptaller + doğrulanmış şikâyet
+  const ege = await bySlug("ege-plastik-ambalaj");
+  const egeProd = ege && (await db.product.findFirst({ where: { supplierId: ege.id } }));
+  if (ege && egeProd && buyers.length > 3) {
+    for (let i = 0; i < 3; i++) {
+      const at = ago(40 - i * 10);
+      await db.order.create({
+        data: {
+          buyerId: buyers[i + 1].id, supplierId: ege.id, productId: egeProd.id, productName: egeProd.name, quantity: 5000, unit: egeProd.unit, unitPrice: 3.9, totalAmount: 19500,
+          deliveryAddress: "Demo adres", paymentTerms: "30 gün vadeli", status: "CANCELLED", cancelledBy: "SUPPLIER", cancelReason: "Stokta yeterli ürün kalmadığı için iptal edildi.", createdAt: at,
+          events: { create: [{ status: "CREATED", actorName: "Alıcı", createdAt: at }, { status: "CANCELLED", note: "Stokta yeterli ürün kalmadığı için iptal edildi.", actorName: "Tedarikçi", createdAt: new Date(at.getTime() + 2 * DAY) }] },
+        },
+      });
+    }
+    await db.complaint.create({ data: { reporterCompanyId: buyers[2].id, targetCompanyId: ege.id, subject: "Stok bildirimi gerçeği yansıtmıyor (Demo)", description: "Ürün sayfasında 600.000 adet stok görünmesine rağmen siparişimiz 'stok yok' denilerek iptal edildi. Aynı durum bir ay içinde ikinci kez yaşandı.", relatedRef: "SP-DEMO", status: "VERIFIED", resolution: "Tedarikçinin son 60 günde 3 siparişi stok gerekçesiyle iptal ettiği doğrulandı.", handledById: admin.id, createdAt: ago(8) } });
+    await mark(ege.id, "HIGH", "Son 60 günde 3 sipariş 'stok yok' gerekçesiyle tedarikçi tarafından iptal edildi ve ürün sayfasındaki stok bilgisinin gerçeği yansıtmadığına dair şikâyet doğrulandı. Stok bilgileri düzeltilene kadar yüksek risk olarak izlenecektir.", ["Tedarikçi tarafından iptal edilen siparişler", "Doğrulanmış şikâyetler"], "SK kaydı doğrulandı; 3 iptal kaydı sipariş geçmişinde.");
+  }
+
+  // 2) Toptancı – DİKKAT: yanıtsız bırakılan teklif talepleri
+  const oto = await bySlug("motorlu-parca");
+  const otoProd = oto && (await db.product.findFirst({ where: { supplierId: oto.id } }));
+  if (oto && otoProd) {
+    for (let i = 0; i < 4; i++)
+      await db.quoteRequest.create({
+        data: { buyerId: buyers[(i + 3) % buyers.length].id, supplierId: oto.id, productId: otoProd.id, title: `${otoProd.name.replace(" (Demo)", "")} alımı`, quantity: otoProd.moq * 3, unit: otoProd.unit, deliveryRegion: "Marmara", status: "EXPIRED", expiresAt: ago(5 + i * 7), createdAt: ago(20 + i * 7) },
+      });
+    await mark(oto.id, "ATTENTION", "Son 45 günde gelen 4 teklif talebi süresi dolana kadar yanıtlanmadı. Tedarikçiye yanıt süreleri konusunda bilgilendirme yapıldı; yanıt oranı izlenecek.", ["Yanıtsız bırakılan teklif talepleri"]);
+  }
+
+  // 3) Alıcı – İNCELEME ALTINDA: kabul edilen tekliflerden tekrar tekrar vazgeçme
+  const gunes = await bySlug("gunes-lojistik");
+  const sups = await db.company.findMany({ where: { type: "SUPPLIER", status: "APPROVED", isDemo: true }, take: 3, orderBy: { no: "asc" } });
+  if (gunes && sups.length) {
+    for (let i = 0; i < 3; i++) {
+      const s = sups[i % sups.length];
+      const p = await db.product.findFirst({ where: { supplierId: s.id } });
+      if (!p) continue;
+      const at = ago(30 - i * 8);
+      await db.quoteRequest.create({
+        data: {
+          buyerId: gunes.id, supplierId: s.id, productId: p.id, title: `${p.name.replace(" (Demo)", "")} alımı`, quantity: p.moq * 4, unit: p.unit, deliveryRegion: "Akdeniz", status: "REJECTED", expiresAt: new Date(at.getTime() + 14 * DAY), createdAt: at,
+          quotes: { create: { supplierId: s.id, unitPrice: 100, totalPrice: 100 * p.moq * 4, leadTimeDays: 7, paymentTerms: "30 gün vadeli", validUntil: new Date(at.getTime() + 20 * DAY), status: "REJECTED", respondedAt: new Date(at.getTime() + DAY), buyerCancelledAt: new Date(at.getTime() + 3 * DAY), buyerCancelReason: "Planlarımız değişti.", createdAt: new Date(at.getTime() + DAY) } },
+        },
+      });
+    }
+    await mark(gunes.id, "UNDER_REVIEW", "Son 30 günde kabul edilen 3 tekliften sonradan vazgeçildi; tedarikçiler üretim planlaması yaptıklarını bildirdi. Firmadan açıklama istendi, inceleme sürüyor.", ["Kabul edilen tekliflerden vazgeçme"]);
+  }
+
+  // 4) Alıcı – DİKKAT + açık itiraz: sipariş olmadan tekrarlanan numune talepleri (temel seed'de mevcutsa atlanır)
+  const filo = await bySlug("hizli-filo");
+  if (filo && filo.riskLevel === "NORMAL") {
+    const ps = await db.product.findMany({ where: { status: "ACTIVE" }, take: 5 });
+    for (const p of ps) await db.sampleRequest.create({ data: { buyerId: filo.id, supplierId: p.supplierId, productId: p.id, quantity: 2, address: "Demo adres", status: "COMPLETED", feedback: "Uygun değil.", feedbackRating: 2, createdAt: ago(30) } });
+    const ev = await mark(filo.id, "ATTENTION", "Son 90 günde 5 numune talebi tamamlandı, hiçbir sipariş oluşturulmadı. Tek başına kötü niyet göstergesi değildir; izlemeye alınmıştır.", ["Sipariş olmadan tekrarlanan numune talepleri"]);
+    await db.riskAppeal.create({ data: { companyId: filo.id, riskEventId: ev.id, message: "Filo yenileme projemiz kapsamında farklı tedarikçileri test ediyoruz. Siparişlerimiz önümüzdeki ay verilecektir; proje dokümanlarını paylaşabiliriz." } });
+  }
+
+  await db.systemSetting.create({ data: { key: "demo.v3", value: { appliedAt: new Date().toISOString() } } });
+  console.log("[demo-extra] v3: riskli demo firmalar eklendi.");
 }
 
 main()
