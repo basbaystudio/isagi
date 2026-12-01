@@ -50,7 +50,16 @@ Demo hesapların şifreleri **kaynak kodda tutulmaz**. Seed, şifreleri `SUPER_A
 | Tedarikçi personeli | `tedarikci.personel@demo.isagi.local` |
 | Diğer demo firmalar | `alici2..10@…`, `tedarikci2..10@…`, `basvuru1..4@…` (doğrulama bekleyen) |
 
-## Üretime alma (dijispark.com/isagi)
+## Vercel'de yayın
+
+- Proje: Vercel **basbay-studio / isagi**, GitHub `basbaystudio/isagi` deposuna bağlıdır. Üretim dalına (`claude/isagi-b2b-mvp-lj85xt`) her gönderim otomatik yayınlanır.
+- Veritabanı: Neon (`isagi-db`), `DATABASE_URL` ve `DATABASE_URL_UNPOOLED` Vercel tarafından tanımlanır.
+- Dosyalar: özel (private) Vercel Blob deposu `isagi-files` (`BLOB_READ_WRITE_TOKEN`).
+- Derleme komutu `vercel-build`: `prisma migrate deploy` → `prisma/bootstrap.ts` (veritabanı **boşsa** demo verisini yükler, doluysa dokunmaz) → `next build`.
+- Ortam değişkenleri: `NEXT_PUBLIC_BASE_PATH=/isagi`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`, `DEMO_PASSWORD`.
+- Kök adres (`/`) otomatik olarak `/isagi` yoluna yönlenir.
+
+## Üretime alma — kendi sunucunuzda (alternatif)
 
 ```bash
 # Sunucuda
