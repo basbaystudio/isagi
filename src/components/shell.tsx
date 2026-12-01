@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "./icons";
 import { Logo } from "./logo";
@@ -34,6 +34,7 @@ export function Shell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
   const admin = variant === "admin";
@@ -117,7 +118,25 @@ export function Shell({
             <Icon name="menu" />
           </button>
           <div className="min-w-0 flex-1">
-            {admin ? (
+            {variant === "buyer" ? (
+              <form
+                role="search"
+                className="flex max-w-xl items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const fd = new FormData(e.currentTarget);
+                  const q = String(fd.get("q") ?? "").trim();
+                  router.push(`${fd.get("tur") === "firma" ? "/firma/tedarikciler" : "/firma/urunler"}${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+                }}
+              >
+                <select name="tur" className="rounded-md border-0 bg-white px-2 py-1.5 text-xs font-medium text-navy-900" aria-label="Arama türü">
+                  <option value="urun">Ürün</option>
+                  <option value="firma">Firma</option>
+                </select>
+                <input name="q" placeholder="Ürün veya firma ara…" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" aria-label="Ara" />
+                <button className="rounded-md bg-navy-900 px-3 py-1.5 text-xs font-semibold text-white">Ara</button>
+              </form>
+            ) : admin ? (
               <p className="truncate text-sm font-semibold">ISAGI Yönetim Merkezi</p>
             ) : (
               <p className="truncate text-sm text-slate-500">

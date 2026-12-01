@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { productCardInclude, visibleProductWhere, visibleSupplierWhere } from "@/lib/catalog";
 import { fileUrl } from "@/lib/storage";
 import { ActionButton, Input, ModalForm, Textarea } from "@/components/forms";
-import { Avatar, Badge, Card, DL, DemoBadge, EmptyState, Notice, PageHeader, Stars, VerifiedBadge } from "@/components/ui";
+import { Avatar, Badge, Card, DL, DemoBadge, EmptyState, Notice, PageHeader, PremiumBadge, Stars, VerifiedBadge } from "@/components/ui";
 import { ProductCard } from "@/components/product-card";
 import { formatDate } from "@/lib/format";
 import { startConversationAction } from "@/server/trade-actions";
@@ -34,7 +34,7 @@ export default async function SupplierDetail({ params }: { params: Promise<{ id:
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
               <Avatar name={s.name} src={fileUrl(s.logoFileId)} size={80} />
               <div className="flex-1">
-                <div className="flex flex-wrap items-center gap-2">{s.status === "APPROVED" ? <VerifiedBadge /> : <Badge tone="yellow">Doğrulama sürecinde</Badge>}<Stars value={s.rating} count={s.ratingCount} />{s.isDemo && <DemoBadge />}</div>
+                <div className="flex flex-wrap items-center gap-2">{s.isPremium && <PremiumBadge label="Premium Toptancı" />}{s.status === "APPROVED" ? <VerifiedBadge /> : <Badge tone="yellow">Doğrulama sürecinde</Badge>}<Stars value={s.rating} count={s.ratingCount} />{s.isDemo && <DemoBadge />}</div>
                 <p className="mt-3 text-sm leading-relaxed text-slate-700">{s.description ?? "Firma açıklaması eklenmemiş."}</p>
               </div>
             </div>

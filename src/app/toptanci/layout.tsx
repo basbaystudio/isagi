@@ -54,7 +54,7 @@ export default async function SupplierLayout({ children }: { children: React.Rea
       logoutAction={logoutAction}
       notificationHref="/toptanci/bildirimler"
       unread={notifs}
-      topNotice={<CompanyStatusBanner company={u.company} base="/toptanci" subscriptionPending={sub?.status === "PENDING_PAYMENT"} announcement={settings.announcement} />}
+      topNotice={<CompanyStatusBanner company={u.company} base="/toptanci" subscriptionPending={!sub || sub.status === "PENDING_PAYMENT"} trialDaysLeft={sub?.status === "TRIALING" && sub.trialEndsAt ? Math.max(0, Math.ceil((sub.trialEndsAt.getTime() - Date.now()) / 864e5)) : undefined} announcement={settings.announcement} />}
     >
       {children}
     </Shell>

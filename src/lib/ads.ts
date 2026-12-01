@@ -50,7 +50,7 @@ export async function activeAdsForCategory(mainCategoryId: string, types?: AdSlo
     where: { status: "ACTIVE", slot: { categoryId: mainCategoryId, isActive: true, ...(types ? { type: { in: types } } : {}) } },
     include: {
       slot: true,
-      supplier: { select: { id: true, name: true, description: true, city: true, rating: true, ratingCount: true, status: true, logoFileId: true, isDemo: true } },
+      supplier: { select: { id: true, name: true, description: true, city: true, rating: true, ratingCount: true, status: true, logoFileId: true, isDemo: true, isPremium: true } },
       product: { include: productCardInclude },
     },
     orderBy: { createdAt: "asc" },

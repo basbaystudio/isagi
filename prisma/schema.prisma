@@ -108,6 +108,8 @@ model Company {
   status         CompanyStatus @default(NEW)
   statusNote     String?
   riskLevel      RiskLevel     @default(NORMAL)
+  // Geçerli aboneliği Premium seviyede mi (deneme veya aktif). Abonelik değişince güncellenir.
+  isPremium      Boolean       @default(false)
   rating         Float         @default(0)
   ratingCount    Int           @default(0)
   profileViews   Int           @default(0)
@@ -631,8 +633,18 @@ model Package {
   slug        String          @unique
   description String?
   audience    PackageAudience @default(BOTH)
-  setupFee    Decimal         @db.Decimal(14, 2)
+  // STANDARD | PREMIUM — premium paketler arayüzde rozetle gösterilir ve aramada öne çıkar
+  tier        String          @default("STANDARD")
+  setupFee    Decimal         @default(0) @db.Decimal(14, 2)
   monthlyFee  Decimal         @db.Decimal(14, 2)
+  yearlyFee   Decimal         @default(0) @db.Decimal(14, 2)
+  trialDays   Int             @default(30)
+  // İşlem ücretleri (deneme süresi sonrasında bakiyeden düşülür)
+  tenderCreateFee Decimal     @default(0) @db.Decimal(14, 2)
+  tenderBidFee    Decimal     @default(0) @db.Decimal(14, 2)
+  rfqCreateFee    Decimal     @default(0) @db.Decimal(14, 2)
+  quoteFee        Decimal     @default(0) @db.Decimal(14, 2)
+  orderCreateFee  Decimal     @default(0) @db.Decimal(14, 2)
   features    String[]        @default([])
   maxProducts Int             @default(50)
   maxStaff    Int             @default(3)
@@ -658,6 +670,7 @@ model AddonService {
 }
 
 enum SubscriptionStatus {
+  TRIALING
   PENDING_PAYMENT
   ACTIVE
   CANCELLED
@@ -673,6 +686,9 @@ model Subscription {
   status           SubscriptionStatus @default(PENDING_PAYMENT)
   setupFeeAmount   Decimal            @db.Decimal(14, 2)
   monthlyFeeAmount Decimal            @db.Decimal(14, 2)
+  billingCycle     String             @default("MONTHLY") // MONTHLY | YEARLY
+  periodFeeAmount  Decimal            @default(0) @db.Decimal(14, 2) // seçilen döneme göre ücret
+  trialEndsAt      DateTime?
   setupFeePaid     Boolean            @default(false)
   startDate        DateTime?
   nextBillingDate  DateTime?
@@ -687,6 +703,7 @@ enum TransactionType {
   SETUP_FEE
   SUBSCRIPTION
   AD_PAYMENT
+  TRANSACTION_FEE
   BALANCE_TOPUP
   REFUND
   ADJUSTMENT

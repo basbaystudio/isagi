@@ -15,6 +15,7 @@ import { labelOf, ORDER_STATUS, SAMPLE_STATUS } from "@/lib/labels";
 import { getSettings } from "@/lib/settings";
 import { assertLimit, monthStart } from "@/lib/subscription";
 import { isBuyerRole } from "@/lib/permissions";
+import { prepareFee, recordFee } from "@/lib/fees";
 
 const money = (n: number) => Math.round(n * 100) / 100;
 
@@ -32,6 +33,7 @@ export const createRfqAction = action(async (fd) => {
   }
   const used = await db.quoteRequest.count({ where: { buyerId: u.company.id, createdAt: { gte: monthStart() } } });
   await assertLimit(u.company.id, "maxRfqPerMonth", used);
+  const fee = await prepareFee(u.company.id, "rfqCreateFee");
   const settings = await getSettings();
   const rfq = await db.quoteRequest.create({
     data: {
@@ -50,8 +52,9 @@ export const createRfqAction = action(async (fd) => {
     },
   });
   await notifyCompany(supplier.id, "Yeni teklif talebi", `${u.company.name}: ${v.title} (${v.quantity} ${v.unit})`, `/toptanci/teklif-talepleri/${rfq.id}`);
-  await audit(u, "rfq.create", "QuoteRequest", rfq.id, { supplierId: supplier.id });
-  await flash(`Teklif talebiniz (${code("TT", rfq.no)}) tedarikçiye iletildi.`);
+  const feeMsg = await recordFee(fee, u.id, code("TT", rfq.no));
+  await audit(u, "rfq.create", "QuoteRequest", rfq.id, { supplierId: supplier.id, fee: fee.amount });
+  await flash(`Teklif talebiniz (${code("TT", rfq.no)}) tedarikçiye iletildi.${feeMsg}`);
   redirect(`/firma/teklif-talepleri/${rfq.id}`);
 });
 
@@ -79,6 +82,7 @@ export const createQuoteAction = action(async (fd) => {
   if (!["PENDING", "QUOTED"].includes(rfq.status)) throw new UserError("Bu talep artık teklif kabul etmiyor.");
   if (v.validUntil < new Date()) throw new UserError("Geçerlilik tarihi bugünden sonra olmalıdır.", { validUntil: "Geçmiş tarih seçilemez." });
   const total = money(v.unitPrice * rfq.quantity);
+  const fee = await prepareFee(u.company.id, "quoteFee");
   const quote = await db.$transaction(async (tx) => {
     await tx.quote.updateMany({ where: { requestId: rfq.id, supplierId: u.company.id, status: "SENT" }, data: { status: "WITHDRAWN" } });
     const q = await tx.quote.create({
@@ -98,8 +102,9 @@ export const createQuoteAction = action(async (fd) => {
     return q;
   });
   await notifyCompany(rfq.buyerId, "Yeni teklif aldınız", `${u.company.name}: ${rfq.title} – toplam ${formatTL(total)}`, `/firma/teklif-talepleri/${rfq.id}`);
-  await audit(u, "quote.create", "Quote", quote.id, { requestId: rfq.id, total });
-  return `Teklifiniz (${code("TK", quote.no)}) alıcıya gönderildi.`;
+  const feeMsg = await recordFee(fee, u.id, code("TK", quote.no));
+  await audit(u, "quote.create", "Quote", quote.id, { requestId: rfq.id, total, fee: fee.amount });
+  return `Teklifiniz (${code("TK", quote.no)}) alıcıya gönderildi.${feeMsg}`;
 });
 
 export const withdrawQuoteAction = action(async (fd) => {
@@ -241,6 +246,7 @@ export const createOrderFromQuoteAction = action(async (fd) => {
     include: { request: { include: { product: true } } },
   });
   if (!q) throw new UserError("Kabul edilmiş teklif bulunamadı.");
+  const fee = await prepareFee(u.company.id, "orderCreateFee");
   const unitPrice = toNum(q.unitPrice);
   const order = await db.$transaction(async (tx) => {
     const o = await tx.order.create({
@@ -268,8 +274,9 @@ export const createOrderFromQuoteAction = action(async (fd) => {
     return o;
   });
   await notifyCompany(q.supplierId, "Yeni sipariş", `${u.company.name} – ${code("SP", order.no)} – ${formatTL(order.totalAmount)}`, `/toptanci/siparisler/${order.id}`);
-  await audit(u, "order.create", "Order", order.id, { quoteId: q.id });
-  await flash(`Sipariş (${code("SP", order.no)}) oluşturuldu ve tedarikçi onayına gönderildi.`);
+  const feeMsg = await recordFee(fee, u.id, code("SP", order.no));
+  await audit(u, "order.create", "Order", order.id, { quoteId: q.id, fee: fee.amount });
+  await flash(`Sipariş (${code("SP", order.no)}) oluşturuldu ve tedarikçi onayına gönderildi.${feeMsg}`);
   redirect(`/firma/siparisler/${order.id}`);
 });
 
@@ -282,6 +289,7 @@ export const createOrderFromBidAction = action(async (fd) => {
     include: { tender: true },
   });
   if (!bid) throw new UserError("Kazanan ihale teklifi bulunamadı veya zaten siparişe dönüştürülmüş.");
+  const fee = await prepareFee(u.company.id, "orderCreateFee");
   const unitPrice = toNum(bid.unitPrice);
   const order = await db.order.create({
     data: {
@@ -303,8 +311,9 @@ export const createOrderFromBidAction = action(async (fd) => {
     },
   });
   await notifyCompany(bid.supplierId, "İhale sonucu sipariş oluşturuldu", `${code("SP", order.no)} – ${formatTL(order.totalAmount)}`, `/toptanci/siparisler/${order.id}`);
-  await audit(u, "order.create_from_tender", "Order", order.id, { bidId: bid.id });
-  await flash(`Sipariş (${code("SP", order.no)}) oluşturuldu.`);
+  const feeMsg = await recordFee(fee, u.id, code("SP", order.no));
+  await audit(u, "order.create_from_tender", "Order", order.id, { bidId: bid.id, fee: fee.amount });
+  await flash(`Sipariş (${code("SP", order.no)}) oluşturuldu.${feeMsg}`);
   redirect(`/firma/siparisler/${order.id}`);
 });
 

@@ -75,6 +75,7 @@ export const BID_STATUS: LabelMap = {
 };
 
 export const SUBSCRIPTION_STATUS: LabelMap = {
+  TRIALING: ["Ücretsiz deneme", "blue"],
   PENDING_PAYMENT: ["Ödeme bekliyor", "yellow"],
   ACTIVE: ["Aktif", "green"],
   CANCELLED: ["İptal edildi", "red"],
@@ -85,6 +86,7 @@ export const TX_TYPE: LabelMap = {
   SETUP_FEE: ["Kurulum ücreti", "navy"],
   SUBSCRIPTION: ["Abonelik", "blue"],
   AD_PAYMENT: ["Reklam ödemesi", "orange"],
+  TRANSACTION_FEE: ["İşlem ücreti", "navy"],
   BALANCE_TOPUP: ["Bakiye yükleme", "green"],
   REFUND: ["İade", "yellow"],
   ADJUSTMENT: ["Düzeltme", "gray"],
@@ -145,6 +147,13 @@ export const COMPANY_TYPE: LabelMap = {
   BUYER: ["Alıcı", "blue"],
   SUPPLIER: ["Tedarikçi", "orange"],
 };
+
+export const PACKAGE_TIER: LabelMap = {
+  STANDARD: ["Standart", "gray"],
+  PREMIUM: ["Premium", "orange"],
+};
+
+export const BILLING_CYCLE: Record<string, string> = { MONTHLY: "Aylık", YEARLY: "Yıllık" };
 
 export const options = (m: LabelMap) => Object.entries(m).map(([value, [label]]) => ({ value, label }));
 export const labelOf = (m: LabelMap, k: string) => m[k]?.[0] ?? k;

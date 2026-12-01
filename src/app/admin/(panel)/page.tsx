@@ -14,7 +14,7 @@ export default async function AdminDashboard() {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const m0 = new Date(today.getFullYear(), today.getMonth(), 1);
   const rev = (type: string, since?: Date) => db.transaction.aggregate({ where: { type: type as never, status: "COMPLETED", ...(since ? { createdAt: { gte: since } } : {}) }, _sum: { revenue: true } });
-  const [companies, approved, pending, suppliers, products, quotesToday, quotesMonth, samples, ordersActive, ordersDone, tenders, subs, setupRev, subRevMonth, adRev, risky, complaints, regM, quoteM, rfqM, adM, revSetupM, revSubM, revAdM] = await Promise.all([
+  const [companies, approved, pending, suppliers, products, quotesToday, quotesMonth, samples, ordersActive, ordersDone, tenders, subs, setupRev, subRevMonth, adRev, risky, complaints, regM, quoteM, rfqM, adM, revSetupM, revSubM, revAdM, txRev, revTxM, trials] = await Promise.all([
     db.company.count(),
     db.company.count({ where: { status: "APPROVED" } }),
     db.company.count({ where: { status: { in: ["NEW", "IN_REVIEW", "DOCS_REQUESTED"] } } }),
@@ -39,9 +39,12 @@ export default async function AdminDashboard() {
     monthly("Transaction", { where: Prisma.sql`type = 'SETUP_FEE' AND status = 'COMPLETED'`, sum: "revenue" }),
     monthly("Transaction", { where: Prisma.sql`type = 'SUBSCRIPTION' AND status = 'COMPLETED'`, sum: "revenue" }),
     monthly("Transaction", { where: Prisma.sql`type = 'AD_PAYMENT' AND status = 'COMPLETED'`, sum: "revenue" }),
+    rev("TRANSACTION_FEE"),
+    monthly("Transaction", { where: Prisma.sql`type = 'TRANSACTION_FEE' AND status = 'COMPLETED'`, sum: "revenue" }),
+    db.subscription.count({ where: { status: "TRIALING" } }),
   ]);
   const growth = regM.map((m, i) => ({ ay: m.label, firma: m.value, talep: rfqM[i].value, teklif: quoteM[i].value }));
-  const revenue = revSetupM.map((m, i) => ({ ay: m.label, kurulum: m.value, abonelik: revSubM[i].value, reklam: revAdM[i].value }));
+  const revenue = revSetupM.map((m, i) => ({ ay: m.label, kurulum: m.value, abonelik: revSubM[i].value, reklam: revAdM[i].value, islem: revTxM[i].value }));
   const adSeries = regM.map((m) => { const r = adM.find((x) => x.m === m.key); return { ay: m.label, gosterim: r?.i ?? 0, tiklama: r?.c ?? 0 }; });
   const totalImp = adSeries.reduce((a, x) => a + x.gosterim, 0);
   const totalClk = adSeries.reduce((a, x) => a + x.tiklama, 0);
@@ -59,21 +62,22 @@ export default async function AdminDashboard() {
         <StatCard label="Aktif sipariş" value={ordersActive} href="/admin/siparisler" />
         <StatCard label="Tamamlanan sipariş" value={ordersDone} tone="green" />
         <StatCard label="Aktif ihale" value={tenders} href="/admin/ihaleler" />
-        <StatCard label="Aktif abonelik" value={subs} href="/admin/abonelikler" />
+        <StatCard label="Aktif abonelik / deneme" value={`${subs} / ${trials}`} href="/admin/abonelikler" />
         <StatCard label="Riskli firma" value={risky} tone="red" href="/admin/risk" />
         {finance && <StatCard label="Kurulum geliri (toplam)" value={formatTL0(setupRev._sum.revenue)} tone="green" href="/admin/kurulum-ucretleri" />}
         {finance && <StatCard label="Abonelik geliri (bu ay)" value={formatTL0(subRevMonth._sum.revenue)} tone="green" href="/admin/abonelikler" />}
         {finance && <StatCard label="Reklam geliri (toplam)" value={formatTL0(adRev._sum.revenue)} tone="green" href="/admin/reklam-performansi" />}
+        {finance && <StatCard label="İşlem ücreti geliri" value={formatTL0(txRev._sum.revenue)} tone="green" href="/admin/finans" />}
         <StatCard label="Bekleyen şikâyet" value={complaints} tone="orange" href="/admin/sikayetler" />
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <Card title="Aylık büyüme – yeni firma kayıtları"><BarSeries data={growth} x="ay" series={[{ key: "firma", label: "Yeni firma" }]} /></Card>
         <Card title="Aylık teklif talebi ve teklif sayısı"><LineSeries data={growth} x="ay" series={[{ key: "talep", label: "Teklif talebi" }, { key: "teklif", label: "Verilen teklif" }]} /></Card>
-        {finance && <Card title="Aylık gelir (kurulum + abonelik + reklam)"><BarSeries data={revenue} x="ay" series={[{ key: "kurulum", label: "Kurulum" }, { key: "abonelik", label: "Abonelik" }, { key: "reklam", label: "Reklam" }]} money stacked /></Card>}
+        {finance && <Card title="Aylık gelir (üyelik + işlem ücreti + reklam + kurulum)"><BarSeries data={revenue} x="ay" series={[{ key: "abonelik", label: "Üyelik" }, { key: "islem", label: "İşlem ücreti" }, { key: "reklam", label: "Reklam" }, { key: "kurulum", label: "Kurulum" }]} money stacked /></Card>}
         {finance && (
           <Card title="Gelir dağılımı (tüm zamanlar)">
-            <Donut money data={[{ name: "Kurulum ücretleri", value: toNum(setupRev._sum.revenue) }, { name: "Abonelikler", value: revSubM.reduce((a, x) => a + x.value, 0) }, { name: "Reklamlar", value: toNum(adRev._sum.revenue) }]} />
-            <p className="mt-2 text-xs text-slate-500">Abonelik dilimi son 6 ayı kapsar. Ayrıntı için <Link href="/admin/finans" className="link">Finansal Raporlar</Link>.</p>
+            <Donut money data={[{ name: "Üyelikler", value: revSubM.reduce((a, x) => a + x.value, 0) }, { name: "İşlem ücretleri", value: toNum(txRev._sum.revenue) }, { name: "Reklamlar", value: toNum(adRev._sum.revenue) }, { name: "Kurulum ücretleri", value: toNum(setupRev._sum.revenue) }]} />
+            <p className="mt-2 text-xs text-slate-500">Üyelik dilimi son 6 ayı kapsar. Ayrıntı için <Link href="/admin/finans" className="link">Finansal Raporlar</Link>.</p>
           </Card>
         )}
         <Card title={`Reklam performansı – gösterim (CTR ${totalImp ? formatPercent(totalClk / totalImp) : "—"})`} className="xl:col-span-2">

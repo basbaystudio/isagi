@@ -38,8 +38,8 @@ export default async function Home() {
                 Alıcı firmaları üreticiler, toptancılar ve tedarikçilerle buluşturuyoruz. Ürün arama, teklif, numune, ihale ve sipariş süreçlerinizi tek platformdan yönetin.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/kayit?tur=BUYER" className="btn btn-accent px-6 py-3 text-base">Alıcı olarak başla</Link>
-                <Link href="/kayit?tur=SUPPLIER" className="btn border border-white/30 px-6 py-3 text-base text-white hover:bg-white/10">Tedarikçi olarak katıl</Link>
+                <Link href="/kayit?tur=BUYER" className="btn btn-accent px-6 py-3 text-base">Firma olarak başla</Link>
+                <Link href="/kayit?tur=SUPPLIER" className="btn border border-white/30 px-6 py-3 text-base text-white hover:bg-white/10">Toptancı olarak katıl</Link>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4 self-center">

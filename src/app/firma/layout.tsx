@@ -50,7 +50,7 @@ export default async function BuyerLayout({ children }: { children: React.ReactN
       logoutAction={logoutAction}
       notificationHref="/firma/bildirimler"
       unread={notifs}
-      topNotice={<CompanyStatusBanner company={u.company} base="/firma" subscriptionPending={sub?.status === "PENDING_PAYMENT"} announcement={settings.announcement} />}
+      topNotice={<CompanyStatusBanner company={u.company} base="/firma" subscriptionPending={!sub || sub.status === "PENDING_PAYMENT"} trialDaysLeft={sub?.status === "TRIALING" && sub.trialEndsAt ? Math.max(0, Math.ceil((sub.trialEndsAt.getTime() - Date.now()) / 864e5)) : undefined} announcement={settings.announcement} />}
     >
       {children}
     </Shell>

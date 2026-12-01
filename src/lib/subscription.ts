@@ -3,13 +3,15 @@ import { db } from "./db";
 import { UserError } from "./errors";
 import { toNum } from "./format";
 
-/** Firmanın güncel aboneliği (aktif veya ödeme bekleyen). */
+/** Firmanın güncel aboneliği: önce aktif, sonra deneme, sonra ödeme bekleyen. */
 export async function currentSubscription(companyId: string) {
-  return db.subscription.findFirst({
-    where: { companyId, status: { in: ["ACTIVE", "PENDING_PAYMENT"] } },
+  const subs = await db.subscription.findMany({
+    where: { companyId, status: { in: ["ACTIVE", "TRIALING", "PENDING_PAYMENT"] } },
     include: { package: true },
     orderBy: { createdAt: "desc" },
   });
+  const rank = { ACTIVE: 0, TRIALING: 1, PENDING_PAYMENT: 2 } as Record<string, number>;
+  return subs.sort((a, b) => rank[a.status] - rank[b.status])[0] ?? null;
 }
 
 export async function companyBalance(companyId: string) {

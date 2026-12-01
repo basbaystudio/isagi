@@ -15,6 +15,7 @@ import { code, formatTL, slugify, toNum } from "@/lib/format";
 import { labelOf, COMPANY_STATUS, RISK_LEVEL } from "@/lib/labels";
 import { companyBalance } from "@/lib/subscription";
 import { isRangeAvailable } from "@/lib/ads";
+import { syncPremium } from "@/lib/fees";
 
 const tempPassword = () => `Isg-${crypto.randomBytes(6).toString("base64url")}9`;
 const companyBase = (type: string) => (type === "BUYER" ? "/firma" : "/toptanci");
@@ -259,13 +260,18 @@ export const savePackageAction = action(async (fd) => {
   const u = await requireAdmin("packages.manage");
   const v = parse("package", fd);
   const features = v.features.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 20);
-  const data = { name: v.name, description: v.description ?? null, audience: v.audience, setupFee: v.setupFee, monthlyFee: v.monthlyFee, features, maxProducts: v.maxProducts, maxStaff: v.maxStaff, maxRfqPerMonth: v.maxRfqPerMonth, maxActiveTenders: v.maxActiveTenders, sortOrder: v.sortOrder, isActive: v.isActive, isFeatured: v.isFeatured };
+  const data = {
+    name: v.name, description: v.description ?? null, audience: v.audience, tier: v.tier, setupFee: v.setupFee, monthlyFee: v.monthlyFee, yearlyFee: v.yearlyFee, trialDays: v.trialDays,
+    tenderCreateFee: v.tenderCreateFee, tenderBidFee: v.tenderBidFee, rfqCreateFee: v.rfqCreateFee, quoteFee: v.quoteFee, orderCreateFee: v.orderCreateFee, features, maxProducts: v.maxProducts, maxStaff: v.maxStaff, maxRfqPerMonth: v.maxRfqPerMonth, maxActiveTenders: v.maxActiveTenders, sortOrder: v.sortOrder, isActive: v.isActive, isFeatured: v.isFeatured };
   const id = str(fd, "id");
   if (id) {
     const before = await db.package.findUnique({ where: { id } });
     if (!before) throw new UserError("Paket bulunamadı.");
     await db.package.update({ where: { id }, data });
-    await audit(u, "admin.package.update", "Package", id, { before: { setupFee: toNum(before.setupFee), monthlyFee: toNum(before.monthlyFee), isActive: before.isActive }, after: { setupFee: v.setupFee, monthlyFee: v.monthlyFee, isActive: v.isActive } });
+    await audit(u, "admin.package.update", "Package", id, {
+      before: { monthlyFee: toNum(before.monthlyFee), yearlyFee: toNum(before.yearlyFee), tier: before.tier, isActive: before.isActive, fees: [before.tenderCreateFee, before.tenderBidFee, before.rfqCreateFee, before.quoteFee, before.orderCreateFee].map(toNum) },
+      after: { monthlyFee: v.monthlyFee, yearlyFee: v.yearlyFee, tier: v.tier, isActive: v.isActive, fees: [v.tenderCreateFee, v.tenderBidFee, v.rfqCreateFee, v.quoteFee, v.orderCreateFee] },
+    });
     return "Paket güncellendi. Yeni fiyatlar yeni abonelik ve paket değişikliklerinde geçerli olur; mevcut aboneliklerin fiyatı değişmez.";
   }
   let slug = slugify(v.name);
@@ -302,20 +308,25 @@ export const markSetupFeePaidAction = action(async (fd) => {
   return "Kurulum ücreti tahsil edildi olarak kaydedildi.";
 });
 
+const cycleDays = (c: string) => (c === "YEARLY" ? 365 : 30);
+const periodFee = (s: { periodFeeAmount: Prisma.Decimal; monthlyFeeAmount: Prisma.Decimal }) => (toNum(s.periodFeeAmount) > 0 ? toNum(s.periodFeeAmount) : toNum(s.monthlyFeeAmount));
+
 export const activateSubscriptionAction = action(async (fd) => {
   const u = await requireAdmin("finance.manage");
   const s = await db.subscription.findUnique({ where: { id: reqStr(fd, "id") }, include: { package: true, company: true } });
-  if (!s || s.status !== "PENDING_PAYMENT") throw new UserError("Ödeme bekleyen abonelik bulunamadı.");
+  if (!s || !["PENDING_PAYMENT", "TRIALING"].includes(s.status)) throw new UserError("Aktifleştirilecek abonelik bulunamadı.");
   if (!s.setupFeePaid && toNum(s.setupFeeAmount) > 0) throw new UserError("Önce kurulum ücretinin tahsil edildiğini kaydedin (Kurulum Ücretleri).");
   const ref = str(fd, "reason") || "Havale/EFT";
   const now = new Date();
+  const amount = periodFee(s);
   await db.$transaction([
-    db.subscription.updateMany({ where: { companyId: s.companyId, status: "ACTIVE" }, data: { status: "CANCELLED", cancelledAt: now } }),
-    db.subscription.update({ where: { id: s.id }, data: { status: "ACTIVE", startDate: now, nextBillingDate: new Date(now.getTime() + 30 * 864e5) } }),
-    db.transaction.create({ data: { companyId: s.companyId, type: "SUBSCRIPTION", amount: 0, revenue: s.monthlyFeeAmount, affectsBalance: false, status: "COMPLETED", description: `${s.package.name} aylık abonelik (ilk dönem)`, reference: ref, subscriptionId: s.id, createdById: u.id, processedById: u.id, processedAt: now } }),
+    db.subscription.updateMany({ where: { companyId: s.companyId, status: { in: ["ACTIVE", "TRIALING"] }, id: { not: s.id } }, data: { status: "CANCELLED", cancelledAt: now } }),
+    db.subscription.update({ where: { id: s.id }, data: { status: "ACTIVE", startDate: now, trialEndsAt: null, nextBillingDate: new Date(now.getTime() + cycleDays(s.billingCycle) * 864e5) } }),
+    db.transaction.create({ data: { companyId: s.companyId, type: "SUBSCRIPTION", amount: 0, revenue: amount, affectsBalance: false, status: "COMPLETED", description: `${s.package.name} ${s.billingCycle === "YEARLY" ? "yıllık" : "aylık"} üyelik (ilk dönem)`, reference: ref, subscriptionId: s.id, createdById: u.id, processedById: u.id, processedAt: now } }),
   ]);
-  await notifyCompany(s.companyId, "Aboneliğiniz aktifleşti", `${s.package.name} paketiniz aktif.`, `${companyBase(s.company.type)}/${s.company.type === "BUYER" ? "uyelik" : "abonelik"}`);
-  await audit(u, "admin.subscription.activate", "Subscription", s.id, { package: s.package.name });
+  await syncPremium(s.companyId);
+  await notifyCompany(s.companyId, "Üyeliğiniz aktifleşti", `${s.package.name} paketiniz aktif.`, `${companyBase(s.company.type)}/${s.company.type === "BUYER" ? "uyelik" : "abonelik"}`);
+  await audit(u, "admin.subscription.activate", "Subscription", s.id, { package: s.package.name, amount, cycle: s.billingCycle });
   return "Abonelik aktifleştirildi.";
 });
 
@@ -324,15 +335,15 @@ export const chargeSubscriptionAction = action(async (fd) => {
   const s = await db.subscription.findUnique({ where: { id: reqStr(fd, "id") }, include: { package: true } });
   if (!s || s.status !== "ACTIVE") throw new UserError("Aktif abonelik bulunamadı.");
   const method = str(fd, "method") === "balance" ? "balance" : "external";
-  const amount = toNum(s.monthlyFeeAmount);
+  const amount = periodFee(s);
   if (method === "balance") {
     const bal = await companyBalance(s.companyId);
     if (bal < amount) throw new UserError(`Firma bakiyesi yetersiz (${formatTL(bal)}).`);
   }
-  const next = new Date((s.nextBillingDate ?? new Date()).getTime() + 30 * 864e5);
+  const next = new Date((s.nextBillingDate ?? new Date()).getTime() + cycleDays(s.billingCycle) * 864e5);
   await db.$transaction([
     db.transaction.create({
-      data: { companyId: s.companyId, type: "SUBSCRIPTION", amount: method === "balance" ? -amount : 0, revenue: amount, affectsBalance: method === "balance", status: "COMPLETED", description: `${s.package.name} aylık abonelik${method === "balance" ? " (bakiyeden)" : " (havale/EFT)"}`, subscriptionId: s.id, createdById: u.id, processedById: u.id, processedAt: new Date() },
+      data: { companyId: s.companyId, type: "SUBSCRIPTION", amount: method === "balance" ? -amount : 0, revenue: amount, affectsBalance: method === "balance", status: "COMPLETED", description: `${s.package.name} ${s.billingCycle === "YEARLY" ? "yıllık" : "aylık"} üyelik${method === "balance" ? " (bakiyeden)" : " (havale/EFT)"}`, subscriptionId: s.id, createdById: u.id, processedById: u.id, processedAt: new Date() },
     }),
     db.subscription.update({ where: { id: s.id }, data: { nextBillingDate: next } }),
   ]);
@@ -343,9 +354,10 @@ export const chargeSubscriptionAction = action(async (fd) => {
 export const cancelSubscriptionAction = action(async (fd) => {
   const u = await requireAdmin("finance.manage");
   const s = await db.subscription.findUnique({ where: { id: reqStr(fd, "id") } });
-  if (!s || !["ACTIVE", "PENDING_PAYMENT"].includes(s.status)) throw new UserError("Abonelik bulunamadı.");
+  if (!s || !["ACTIVE", "PENDING_PAYMENT", "TRIALING"].includes(s.status)) throw new UserError("Abonelik bulunamadı.");
   const reason = reqStr(fd, "reason", "Gerekçe");
   await db.subscription.update({ where: { id: s.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+  await syncPremium(s.companyId);
   await notifyCompany(s.companyId, "Aboneliğiniz iptal edildi", reason);
   await audit(u, "admin.subscription.cancel", "Subscription", s.id, { reason });
   return "Abonelik iptal edildi.";

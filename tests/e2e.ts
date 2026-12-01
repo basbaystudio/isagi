@@ -59,7 +59,10 @@ async function newCtx(browser: Browser) {
 }
 
 async function register(page: Page, type: "BUYER" | "SUPPLIER", name: string, email: string) {
-  await page.goto(`${BASE}/kayit?tur=${type}`);
+  await page.goto(`${BASE}/kayit`);
+  await page.locator(`label:has(input[name="type"][value="${type}"])`).click();
+  await page.getByRole("button", { name: /Yıllık/ }).click();
+  await page.locator('label:has(input[name="packageId"])').last().click(); // Premium paket
   await page.fill('input[name="companyName"]', name);
   await page.fill('input[name="taxNumber"]', String(4000000000 + Number(stamp) + (type === "BUYER" ? 1 : 2)));
   await page.fill('input[name="taxOffice"]', "Kadıköy");
@@ -70,7 +73,6 @@ async function register(page: Page, type: "BUYER" | "SUPPLIER", name: string, em
   await page.fill('input[name="email"]', email);
   await page.fill('input[name="password"]', PW);
   await page.fill('input[name="passwordConfirm"]', PW);
-  await page.selectOption('select[name="packageId"]', { index: 2 });
   await page.check('input[name="kvkk"]');
   await page.click('button[type="submit"]');
   await page.waitForURL(/\/profil/, { timeout: 30000 });
@@ -171,6 +173,38 @@ async function main() {
     await supplier.locator('input[name="specValue[]"]').first().fill("Polipropilen");
     await supplier.getByRole("button", { name: "Ürünü kaydet" }).click();
     await supplier.waitForURL(/\/toptanci\/urunler\/c/, { timeout: 30000 });
+  });
+
+  await step("Kayıtta seçilen Premium paket ücretsiz deneme olarak başlıyor", async () => {
+    await buyer.goto(`${BASE}/firma/uyelik`);
+    await buyer.getByText(/Ücretsiz deneme: \d+ gün kaldı/).waitFor();
+    await buyer.getByText("Firma Premium").first().waitFor();
+    await buyer.getByText("Yıllık").first().waitFor();
+  });
+  await step("Fiyatlandırma sayfası üyelik ve işlem ücreti tablolarını gösteriyor", async () => {
+    const p = await newCtx(browser);
+    await p.goto(`${BASE}/fiyatlandirma`);
+    for (const t of ["Firma Standart", "Firma Premium", "Toptancı Standart", "Toptancı Premium", "₺149", "₺7.990", "₺9.990", "İhaleye teklif verme"]) await p.getByText(t).first().waitFor();
+    await p.close();
+  });
+  await step("Giriş yapmamış ziyaretçi toptancı listesini göremiyor", async () => {
+    const anon = await (await browser.newContext()).newPage();
+    await anon.goto(`${BASE}/firma/tedarikciler`);
+    assert(anon.url().includes("/giris"), anon.url());
+    await anon.close();
+  });
+  await step("Yazım hatalı aramada en yakın ürünler bulunuyor (\"mercimke\", \"salca\")", async () => {
+    await buyer.goto(`${BASE}/firma/urunler?q=mercimke`);
+    await buyer.getByText("birebir eşleşme bulunamadı").waitFor();
+    await buyer.getByText(/Kırmızı Mercimek/).first().waitFor();
+    await buyer.goto(`${BASE}/firma/urunler?q=salca`);
+    await buyer.getByText(/Domates Salçası/).first().waitFor();
+  });
+  await step("Firma adıyla arama: hem ürün sayfasında eşleşen toptancılar hem firma listesi", async () => {
+    await buyer.goto(`${BASE}/firma/urunler?q=anadolu%20gida`);
+    await buyer.getByText("Eşleşen toptancılar").waitFor();
+    await buyer.goto(`${BASE}/firma/tedarikciler?q=anadolu%20gda`);
+    await buyer.getByText(/Anadolu Gıda Üretim/).first().waitFor();
   });
 
   // ───── Teklif süreci
@@ -284,6 +318,28 @@ async function main() {
     await buyer.getByText("En düşük fiyat otomatik olarak kazanmaz").waitFor();
     await act(buyer, "Kazanan seç", "Teslim süresi ve doğrulanmış tedarikçi olması nedeniyle seçildi.");
     await toast(buyer, "Kazanan teklif belirlendi");
+  });
+
+  await step("Standart pakette işlem ücreti bakiyeden düşülüyor (ihale oluşturma 100 TL)", async () => {
+    const p = await newCtx(browser);
+    const creds = fs.readFileSync(".demo-credentials.txt", "utf8");
+    const pw = creds.match(/alici@demo\.isagi\.local \/ (\S+)/)![1];
+    await p.goto(`${BASE}/giris?tur=firma`);
+    await p.fill('input[name="email"]', "alici2@demo.isagi.local"); // Firma Standart (aktif)
+    await p.fill('input[name="password"]', pw);
+    await Promise.all([p.waitForURL(/\/firma/), p.click('button[type="submit"]')]);
+    await p.goto(`${BASE}/firma/ihaleler/yeni`);
+    await p.fill('input[name="title"]', `Ücret testi ${stamp}`);
+    await p.selectOption('select[name="categoryId"]', { index: 1 });
+    await p.fill('textarea[name="description"]', "İşlem ücreti testinin ihale açıklaması, yeterince uzun bir metin.");
+    await p.fill('input[name="quantity"]', "10");
+    await p.fill('input[name="deadline"]', new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10));
+    await p.fill('input[name="paymentTerms"]', "Peşin");
+    await p.getByRole("button", { name: "İhaleyi yayınla" }).click();
+    await toast(p, /İşlem ücreti ₺100,00 bakiyenizden düşüldü/);
+    await p.goto(`${BASE}/firma/bakiye?tur=TRANSACTION_FEE`);
+    await p.getByText("İhale oluşturma işlem ücreti (Firma Standart)").first().waitFor();
+    await p.close();
   });
 
   // ───── Admin yönetimi

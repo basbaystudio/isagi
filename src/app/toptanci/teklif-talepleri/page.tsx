@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireSupplierPage } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ListToolbar } from "@/components/list-toolbar";
-import { EmptyState, PageHeader, Pagination, StatusBadge, Table } from "@/components/ui";
+import { EmptyState, PageHeader, Pagination, PremiumBadge, StatusBadge, Table } from "@/components/ui";
 import { code, formatDate, formatNumber } from "@/lib/format";
 import { RFQ_STATUS, options } from "@/lib/labels";
 import { enumOrUndef, ilike, listParams, type SP } from "@/lib/list";
@@ -16,7 +16,7 @@ export default async function IncomingRfqs({ searchParams }: { searchParams: Pro
   const status = enumOrUndef(lp.get("durum"), RFQ_STATUS);
   const where = { supplierId: u.company.id, ...(status ? { status } : {}), ...(lp.q ? { OR: [{ title: ilike(lp.q) }, { buyer: { name: ilike(lp.q) } }] } : {}) };
   const [rows, total] = await Promise.all([
-    db.quoteRequest.findMany({ where, orderBy: lp.orderBy, skip: lp.skip, take: lp.take, include: { buyer: { select: { name: true, city: true } }, product: { select: { name: true } } } }),
+    db.quoteRequest.findMany({ where, orderBy: lp.orderBy, skip: lp.skip, take: lp.take, include: { buyer: { select: { name: true, city: true, isPremium: true } }, product: { select: { name: true } } } }),
     db.quoteRequest.count({ where }),
   ]);
   return (
@@ -32,7 +32,7 @@ export default async function IncomingRfqs({ searchParams }: { searchParams: Pro
           <tr key={r.id}>
             <td className="font-mono text-xs">{code("TT", r.no)}</td>
             <td><Link className="link" href={`/toptanci/teklif-talepleri/${r.id}`}>{r.title}</Link>{r.product && <p className="text-xs text-slate-500">{r.product.name}</p>}</td>
-            <td>{r.buyer.name}<p className="text-xs text-slate-500">{r.buyer.city}</p></td>
+            <td>{r.buyer.name} {r.buyer.isPremium && <PremiumBadge label="Premium Alıcı" />}<p className="text-xs text-slate-500">{r.buyer.city}</p></td>
             <td className="whitespace-nowrap">{formatNumber(r.quantity)} {r.unit}</td>
             <td>{r.deliveryRegion}</td>
             <td className="whitespace-nowrap">{formatDate(r.expiresAt)}</td>

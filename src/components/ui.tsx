@@ -35,6 +35,15 @@ export function DemoBadge() {
   );
 }
 
+export function PremiumBadge({ label = "Premium" }: { label?: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-brand-500 to-amber-500 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm">
+      <svg viewBox="0 0 20 20" className="h-3 w-3" fill="currentColor" aria-hidden><path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z" /></svg>
+      {label}
+    </span>
+  );
+}
+
 export function VerifiedBadge() {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">

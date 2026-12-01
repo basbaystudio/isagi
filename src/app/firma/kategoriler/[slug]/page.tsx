@@ -45,7 +45,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const lp = listParams(sp, { sort: { yeni: "createdAt", populer: "views" }, defaultSort: "populer:desc", pageSize: 12 });
   const where = { ...visibleProductWhere, categoryId: { in: ids } };
   const [products, total, ads] = await Promise.all([
-    db.product.findMany({ where, include: productCardInclude, orderBy: lp.orderBy, skip: lp.skip, take: lp.take }),
+    db.product.findMany({ where, include: productCardInclude, orderBy: [{ supplier: { isPremium: "desc" } }, lp.orderBy], skip: lp.skip, take: lp.take }),
     db.product.count({ where }),
     activeAdsForCategory(main.id),
   ]);

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requireSupplierPage } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ActionButton, ActionForm, Input, SubmitButton, Textarea } from "@/components/forms";
-import { Card, DL, Notice, PageHeader, StatusBadge } from "@/components/ui";
+import { Card, DL, Notice, PageHeader, PremiumBadge, StatusBadge } from "@/components/ui";
 import { code, formatDate, formatDateTime, formatNumber, formatTL, toDateInput } from "@/lib/format";
 import { QUOTE_STATUS, RFQ_STATUS } from "@/lib/labels";
 import { unitPriceFor } from "@/lib/catalog";
@@ -26,7 +26,7 @@ export default async function RfqForSupplier({ params }: { params: Promise<{ id:
         <div className="space-y-6 lg:col-span-2">
           <Card title="Talep detayı">
             <DL items={[
-              ["Alıcı firma", `${r.buyer.name} (${r.buyer.city ?? "—"})`],
+              ["Alıcı firma", <span key="b">{r.buyer.name} ({r.buyer.city ?? "—"}) {r.buyer.isPremium && <PremiumBadge label="Premium Alıcı" />}</span>],
               ["Ürün", r.product?.name ?? "Genel talep"],
               ["Miktar", `${formatNumber(r.quantity)} ${r.unit}`],
               ["Hedef birim fiyat", r.targetPrice ? formatTL(r.targetPrice) : "Belirtilmedi"],

@@ -51,7 +51,7 @@ export const registerAction = action(async (fd) => {
 
   const pkg = await db.package.findFirst({ where: { id: v.packageId, isActive: true } });
   if (!pkg) throw new UserError("Seçilen üyelik paketi bulunamadı.", { packageId: "Geçerli bir paket seçin." });
-  if (pkg.audience !== "BOTH" && pkg.audience !== v.type) throw new UserError("Seçilen paket bu firma türü için uygun değil.");
+  if (pkg.audience !== "BOTH" && pkg.audience !== v.type) throw new UserError("Seçilen paket bu firma türü için uygun değil.", { packageId: "Firma türünüze uygun bir paket seçin." });
 
   const passwordHash = await hashPassword(v.password);
   const slug = `${slugify(v.companyName)}-${crypto.randomBytes(3).toString("hex")}`;
@@ -70,8 +70,19 @@ export const registerAction = action(async (fd) => {
         email: v.email,
         status: "NEW",
         statusHistory: { create: { toStatus: "NEW", note: "Kayıt oluşturuldu", actorName: v.name } },
+        isPremium: pkg.tier === "PREMIUM" && pkg.trialDays > 0,
         subscriptions: {
-          create: { packageId: pkg.id, status: "PENDING_PAYMENT", setupFeeAmount: pkg.setupFee, monthlyFeeAmount: pkg.monthlyFee },
+          create: {
+            packageId: pkg.id,
+            // Ücretsiz deneme: deneme süresi boyunca tüm paket özellikleri kullanılabilir, işlem ücreti alınmaz.
+            status: pkg.trialDays > 0 ? "TRIALING" : "PENDING_PAYMENT",
+            trialEndsAt: pkg.trialDays > 0 ? new Date(Date.now() + pkg.trialDays * 864e5) : null,
+            billingCycle: v.billingCycle,
+            setupFeeAmount: pkg.setupFee,
+            setupFeePaid: Number(pkg.setupFee) === 0,
+            monthlyFeeAmount: pkg.monthlyFee,
+            periodFeeAmount: v.billingCycle === "YEARLY" ? pkg.yearlyFee : pkg.monthlyFee,
+          },
         },
       },
     });

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ProductCardData } from "@/lib/catalog";
 import { fileUrl } from "@/lib/storage";
 import { formatNumber, formatTL } from "@/lib/format";
-import { Badge, DemoBadge, ProductThumb } from "./ui";
+import { Badge, DemoBadge, PremiumBadge, ProductThumb } from "./ui";
 import { withBase } from "@/lib/paths";
 
 export function ProductCard({ p, href, sponsoredId }: { p: ProductCardData; href: string; sponsoredId?: string }) {
@@ -18,6 +18,7 @@ export function ProductCard({ p, href, sponsoredId }: { p: ProductCardData; href
         <p className="line-clamp-2 text-sm font-semibold text-navy-900 group-hover:text-brand-600">{p.name}</p>
         <p className="mt-1 truncate text-xs text-slate-500">{p.supplier.name}</p>
         <div className="mt-1 flex flex-wrap items-center gap-1">
+          {p.supplier.isPremium && <PremiumBadge />}
           {p.supplier.status === "APPROVED" ? <Badge tone="green">Doğrulanmış</Badge> : <Badge tone="yellow">Doğrulama sürecinde</Badge>}
           {p.isDemo && <DemoBadge />}
         </div>
@@ -32,7 +33,7 @@ export function ProductCard({ p, href, sponsoredId }: { p: ProductCardData; href
       </div>
     </>
   );
-  const cls = "group card flex flex-col overflow-hidden transition-shadow hover:shadow-md";
+  const cls = `group card flex flex-col overflow-hidden transition-shadow hover:shadow-md ${p.supplier.isPremium ? "border-brand-200" : ""}`;
   // Reklam tıklaması Route Handler'a gider (tıklama kaydı + yönlendirme); ham <a> için basePath elle eklenir.
   if (sponsoredId) return <a href={withBase(link)} className={cls}>{body}</a>;
   return <Link href={link} className={cls}>{body}</Link>;

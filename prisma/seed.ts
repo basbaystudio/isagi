@@ -142,35 +142,44 @@ async function main() {
     data: { key: "platform", value: { platformName: "ISAGI", supportEmail: "destek@isagi.com.tr", supportPhone: "0850 000 00 00", rfqExpiryDays: 14, registrationOpen: true, announcement: "" } },
   });
 
-  // ── Paketler
-  const pkgKobi = await db.package.create({
-    data: {
-      name: "KOBİ Paketi", slug: "kobi", description: "Platforma yeni başlayan küçük ve orta ölçekli işletmeler için.", setupFee: 9999, monthlyFee: 1999, sortOrder: 1,
-      maxProducts: 50, maxStaff: 3, maxRfqPerMonth: 30, maxActiveTenders: 2,
-      features: ["Doğrulanmış firma profili", "Teklif talebi ve teklif verme", "Numune talepleri", "Temel performans raporları", "E-posta destek"],
-    },
+  // ── Paketler (ücretsiz deneme sonrası ücretlendirme)
+  const PKG = (d: Prisma.PackageCreateInput) => db.package.create({ data: d });
+  const pkgBuyerStd = await PKG({
+    name: "Firma Standart", slug: "firma-standart", audience: "BUYER", tier: "STANDARD", description: "Ürün ve toptancı arayan firmalar için temel paket.",
+    monthlyFee: 149, yearlyFee: 1490, setupFee: 0, trialDays: 30, sortOrder: 1,
+    tenderCreateFee: 100, tenderBidFee: 0, rfqCreateFee: 0, quoteFee: 0, orderCreateFee: 100,
+    maxProducts: 0, maxStaff: 2, maxRfqPerMonth: 30, maxActiveTenders: 2,
+    features: ["Ürün ve toptancı arama (yazım hatasına duyarsız)", "Ücretsiz teklif talebi (ayda 30)", "İhale oluşturma: işlem başı 100 TL", "Sipariş oluşturma: işlem başı 100 TL", "2 kullanıcı", "E-posta destek"],
   });
-  const pkgGrowth = await db.package.create({
-    data: {
-      name: "Büyümekte Olan İşletmeler Paketi", slug: "buyume", description: "Tedarik hacmi artan, ekibiyle çalışan işletmeler için.", setupFee: 9999, monthlyFee: 3999, sortOrder: 2, isFeatured: true,
-      maxProducts: 250, maxStaff: 10, maxRfqPerMonth: 150, maxActiveTenders: 10,
-      features: ["KOBİ paketindeki her şey", "İhale açma ve katılma", "Personel yetkilendirme", "Gelişmiş raporlar", "Öncelikli destek"],
-    },
+  const pkgBuyerPrem = await PKG({
+    name: "Firma Premium", slug: "firma-premium", audience: "BUYER", tier: "PREMIUM", isFeatured: true, description: "Yoğun tedarik yapan, ekibiyle çalışan firmalar için.",
+    monthlyFee: 799, yearlyFee: 7990, setupFee: 0, trialDays: 30, sortOrder: 2,
+    tenderCreateFee: 50, tenderBidFee: 0, rfqCreateFee: 0, quoteFee: 0, orderCreateFee: 0,
+    maxProducts: 0, maxStaff: 10, maxRfqPerMonth: 500, maxActiveTenders: 20,
+    features: ["“Premium Alıcı” rozeti – toptancılar taleplerinizi öncelikli görür", "İhale oluşturma: işlem başı 50 TL (%50 indirimli)", "Sipariş oluşturma ücretsiz", "Ayda 500 teklif talebi, 20 aktif ihale", "10 kullanıcı ve yetkilendirme", "Öncelikli destek"],
   });
-  const pkgPlus = await db.package.create({
-    data: {
-      name: "Plus Paket", slug: "plus", description: "Yüksek hacimli kurumsal alım ve satış yapan firmalar için.", setupFee: 9999, monthlyFee: 4999, sortOrder: 3,
-      maxProducts: 2000, maxStaff: 50, maxRfqPerMonth: 1000, maxActiveTenders: 50,
-      features: ["Büyüme paketindeki her şey", "Sınırsıza yakın limitler", "Atanmış müşteri temsilcisi", "Reklam kampanyalarında öncelik", "API erişimi (yol haritasında)"],
-    },
+  const pkgSupStd = await PKG({
+    name: "Toptancı Standart", slug: "toptanci-standart", audience: "SUPPLIER", tier: "STANDARD", description: "Ürünlerini platformda listelemek isteyen toptancılar için.",
+    monthlyFee: 199, yearlyFee: 1990, setupFee: 0, trialDays: 30, sortOrder: 3,
+    tenderCreateFee: 0, tenderBidFee: 5, rfqCreateFee: 0, quoteFee: 5, orderCreateFee: 0,
+    maxProducts: 50, maxStaff: 2, maxRfqPerMonth: 0, maxActiveTenders: 0,
+    features: ["50 ürün listeleme", "Teklif verme: işlem başı 5 TL", "İhaleye teklif verme: işlem başı 5 TL", "Temel performans göstergeleri", "2 kullanıcı", "E-posta destek"],
   });
-  const packages = [pkgKobi, pkgGrowth, pkgPlus];
+  const pkgSupPrem = await PKG({
+    name: "Toptancı Premium", slug: "toptanci-premium", audience: "SUPPLIER", tier: "PREMIUM", isFeatured: true, description: "Satışlarını büyütmek isteyen toptancı ve üreticiler için.",
+    monthlyFee: 999, yearlyFee: 9990, setupFee: 0, trialDays: 30, sortOrder: 4,
+    tenderCreateFee: 0, tenderBidFee: 0, rfqCreateFee: 0, quoteFee: 0, orderCreateFee: 0,
+    maxProducts: 1000, maxStaff: 10, maxRfqPerMonth: 0, maxActiveTenders: 0,
+    features: ["“Premium Toptancı” rozeti", "Arama ve kategori sonuçlarında üst sıralarda", "1.000 ürün listeleme", "Teklif ve ihale teklifleri ücretsiz", "Grafikli performans raporları", "10 kullanıcı, öncelikli destek"],
+  });
+  const buyerPkgs = [pkgBuyerStd, pkgBuyerPrem];
+  const supplierPkgs = [pkgSupStd, pkgSupPrem];
   await db.addonService.createMany({
     data: [
-      { name: "Ek kullanıcı", description: "Paket limitinin üzerinde ek personel hesabı", price: 249, unit: "kullanıcı / ay" },
+      { name: "Ek kullanıcı", description: "Paket limitinin üzerinde ek personel hesabı", price: 49, unit: "kullanıcı / ay" },
       { name: "Profesyonel ürün fotoğrafı", description: "Ürün başına stüdyo çekimi ve düzenleme", price: 450, unit: "ürün" },
       { name: "Katalog yükleme hizmeti", description: "Ürün kataloğunuzun ekibimizce sisteme aktarılması", price: 3500, unit: "tek seferlik" },
-      { name: "Doğrulama hızlandırma", description: "Firma doğrulamasının 24 saat içinde tamamlanması", price: 990, unit: "tek seferlik" },
+      { name: "Doğrulama hızlandırma", description: "Firma doğrulamasının 24 saat içinde tamamlanması", price: 490, unit: "tek seferlik" },
     ],
   });
 
@@ -213,20 +222,28 @@ async function main() {
   });
 
   // ── Firmalar
-  const mkSub = async (companyId: string, pkg: (typeof packages)[number], monthsAgo: number, active = true) => {
-    const start = daysAgo(monthsAgo * 30);
+  type Pkg = typeof pkgBuyerStd;
+  /** months: kaç ay önce başladı; mode: ACTIVE (ödenmiş), TRIAL (deneme sürüyor) */
+  const mkSub = async (companyId: string, pkg: Pkg, months: number, mode: "ACTIVE" | "TRIAL" = "ACTIVE", cycle: "MONTHLY" | "YEARLY" = "MONTHLY") => {
+    const start = daysAgo(months * 30 + (mode === "TRIAL" ? 0 : 30));
+    const period = cycle === "YEARLY" ? pkg.yearlyFee : pkg.monthlyFee;
+    const premium = pkg.tier === "PREMIUM";
+    if (mode === "TRIAL") {
+      await db.subscription.create({ data: { companyId, packageId: pkg.id, status: "TRIALING", trialEndsAt: daysAhead(int(3, 25)), billingCycle: cycle, setupFeeAmount: 0, setupFeePaid: true, monthlyFeeAmount: pkg.monthlyFee, periodFeeAmount: period, createdAt: start } });
+      await db.company.update({ where: { id: companyId }, data: { isPremium: premium } });
+      return;
+    }
+    // Önce 30 günlük ücretsiz deneme, ardından ücretli dönem(ler)
+    const paidStart = new Date(start.getTime() + 30 * 864e5);
     const sub = await db.subscription.create({
-      data: {
-        companyId, packageId: pkg.id, status: active ? "ACTIVE" : "PENDING_PAYMENT", setupFeeAmount: pkg.setupFee, monthlyFeeAmount: pkg.monthlyFee,
-        setupFeePaid: active, startDate: active ? start : null, nextBillingDate: active ? new Date(start.getTime() + (monthsAgo + 1) * 30 * 864e5) : null, createdAt: start,
-      },
+      data: { companyId, packageId: pkg.id, status: "ACTIVE", billingCycle: cycle, setupFeeAmount: 0, setupFeePaid: true, monthlyFeeAmount: pkg.monthlyFee, periodFeeAmount: period, startDate: paidStart, nextBillingDate: new Date(paidStart.getTime() + (cycle === "YEARLY" ? 365 : (months + 1) * 30) * 864e5), createdAt: start },
     });
-    if (!active) return;
-    await db.transaction.create({ data: { companyId, type: "SETUP_FEE", amount: 0, revenue: pkg.setupFee, affectsBalance: false, status: "COMPLETED", description: `${pkg.name} kurulum ücreti (havale)`, subscriptionId: sub.id, createdAt: start, processedAt: start, processedById: superAdmin.id } });
-    for (let m = 0; m <= monthsAgo; m++) {
-      const d = new Date(start.getTime() + m * 30 * 864e5);
+    await db.company.update({ where: { id: companyId }, data: { isPremium: premium } });
+    const periods = cycle === "YEARLY" ? 1 : months + 1;
+    for (let m = 0; m < periods; m++) {
+      const d = new Date(paidStart.getTime() + m * 30 * 864e5);
       if (d > new Date()) break;
-      await db.transaction.create({ data: { companyId, type: "SUBSCRIPTION", amount: 0, revenue: pkg.monthlyFee, affectsBalance: false, status: "COMPLETED", description: `${pkg.name} aylık abonelik (${d.toLocaleDateString("tr-TR", { month: "long", year: "numeric" })})`, subscriptionId: sub.id, createdAt: d, processedAt: d, processedById: superAdmin.id } });
+      await db.transaction.create({ data: { companyId, type: "SUBSCRIPTION", amount: 0, revenue: period, affectsBalance: false, status: "COMPLETED", description: `${pkg.name} ${cycle === "YEARLY" ? "yıllık" : "aylık"} üyelik (havale)`, subscriptionId: sub.id, createdAt: d, processedAt: d, processedById: superAdmin.id } });
     }
   };
 
@@ -243,7 +260,7 @@ async function main() {
       },
     });
     suppliers.push({ id: c.id, name: s.name, cat: s.cat });
-    await mkSub(c.id, packages[i % 3], months);
+    await mkSub(c.id, i === 0 || i % 3 === 1 ? pkgSupPrem : pkgSupStd, months, i === 8 ? "TRIAL" : "ACTIVE", i % 4 === 2 ? "YEARLY" : "MONTHLY");
     await db.transaction.create({ data: { companyId: c.id, type: "BALANCE_TOPUP", amount: 25000, status: "COMPLETED", description: "Havale ile bakiye yükleme", reference: `EFT-${int(10000, 99999)}`, createdAt: daysAgo(months * 30 - 2), processedAt: daysAgo(months * 30 - 2), processedById: superAdmin.id } });
   }
 
@@ -259,7 +276,8 @@ async function main() {
       },
     });
     buyers.push({ id: c.id, name: b.name });
-    await mkSub(c.id, packages[(i + 1) % 3], months);
+    await mkSub(c.id, i === 0 || i % 3 === 2 ? pkgBuyerPrem : pkgBuyerStd, months, i === 7 ? "TRIAL" : "ACTIVE", i % 4 === 1 ? "YEARLY" : "MONTHLY");
+    await db.transaction.create({ data: { companyId: c.id, type: "BALANCE_TOPUP", amount: 5000, status: "COMPLETED", description: "Havale ile bakiye yükleme", reference: `EFT-${int(10000, 99999)}`, createdAt: daysAgo(months * 30), processedAt: daysAgo(months * 30), processedById: superAdmin.id } });
   }
 
   // Doğrulama bekleyen başvurular (admin demosu için)
@@ -278,7 +296,7 @@ async function main() {
         users: { create: { email: `basvuru${i + 1}@demo.isagi.local`, name: "Başvuru Yetkilisi (Demo)", passwordHash: demoHash, role: a.type === "BUYER" ? "BUYER_OWNER" : "SUPPLIER_OWNER" } },
       },
     });
-    await mkSub(c.id, pkgKobi, 0, false);
+    await mkSub(c.id, a.type === "BUYER" ? pkgBuyerStd : pkgSupStd, 0, "TRIAL");
   }
 
   // ── Kullanıcılar (demo hesapları: ilk alıcı ve ilk tedarikçi)
@@ -457,6 +475,19 @@ async function main() {
     await db.adCampaign.create({ data: { slotId: slot.id, supplierId: s.id, productId: p.id, title: "Yalıtım sezonu kampanyası", headline: "Taşyünü levhada sezon fiyatları", startDate: daysAhead(3), endDate: daysAhead(16), days: 14, totalPrice: Number(slot.pricePerDay) * 14, isDemo: true } });
   }
   await db.transaction.create({ data: { companyId: suppliers[2].id, type: "BALANCE_TOPUP", amount: 10000, status: "PENDING", description: "Havale/EFT ile bakiye yükleme talebi", reference: "EFT-778812" } });
+
+  // ── Geçmiş işlem ücretleri (Standart paketlerde; Premium'da ücretsiz/indirimli)
+  const prem = new Set((await db.company.findMany({ where: { isPremium: true }, select: { id: true } })).map((c) => c.id));
+  const feeTx = (companyId: string, amount: number, desc: string, ref: string, at: Date) =>
+    db.transaction.create({ data: { companyId, type: "TRANSACTION_FEE", amount: -amount, revenue: amount, status: "COMPLETED", description: desc, reference: ref, createdAt: at, processedAt: at } });
+  for (const q of await db.quote.findMany({ select: { supplierId: true, no: true, createdAt: true } }))
+    if (!prem.has(q.supplierId)) await feeTx(q.supplierId, 5, "Teklif verme işlem ücreti (Toptancı Standart)", `TK-${String(q.no).padStart(6, "0")}`, q.createdAt);
+  for (const o of await db.order.findMany({ select: { buyerId: true, no: true, createdAt: true } }))
+    if (!prem.has(o.buyerId)) await feeTx(o.buyerId, 100, "Sipariş oluşturma işlem ücreti (Firma Standart)", `SP-${String(o.no).padStart(6, "0")}`, o.createdAt);
+  for (const t of await db.tender.findMany({ select: { buyerId: true, no: true, createdAt: true } }))
+    await feeTx(t.buyerId, prem.has(t.buyerId) ? 50 : 100, `İhale oluşturma işlem ücreti (${prem.has(t.buyerId) ? "Firma Premium" : "Firma Standart"})`, `IH-${String(t.no).padStart(6, "0")}`, t.createdAt);
+  for (const b of await db.tenderBid.findMany({ select: { supplierId: true, createdAt: true, tender: { select: { no: true } } } }))
+    if (!prem.has(b.supplierId)) await feeTx(b.supplierId, 5, "İhaleye teklif verme işlem ücreti (Toptancı Standart)", `IH-${String(b.tender.no).padStart(6, "0")}`, b.createdAt);
 
   // ── Mesajlar
   const convs: [number, number, string, string[]][] = [

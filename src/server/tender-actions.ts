@@ -13,6 +13,7 @@ import { UserError } from "@/lib/errors";
 import { code } from "@/lib/format";
 import { assertLimit } from "@/lib/subscription";
 import { isFilled, saveUpload } from "@/lib/storage";
+import { prepareFee, recordFee } from "@/lib/fees";
 
 export const createTenderAction = action(async (fd) => {
   const u = await requireBuyer("tenders");
@@ -25,6 +26,7 @@ export const createTenderAction = action(async (fd) => {
   if (!cat) throw new UserError("Kategori bulunamadı.");
   const active = await db.tender.count({ where: { buyerId: u.company.id, status: { in: ["OPEN", "EVALUATION"] } } });
   await assertLimit(u.company.id, "maxActiveTenders", active);
+  const fee = await prepareFee(u.company.id, "tenderCreateFee");
 
   const files = fd.getAll("attachments").filter(isFilled);
   if (files.length > 5) throw new UserError("En fazla 5 ek dosya yükleyebilirsiniz.");
@@ -57,8 +59,9 @@ export const createTenderAction = action(async (fd) => {
     select: { id: true },
   });
   for (const s of suppliers) await notifyCompany(s.id, "Kategorinizde yeni ihale", `${code("IH", t.no)} – ${t.title}`, `/toptanci/ihaleler/${t.id}`);
-  await audit(u, "tender.create", "Tender", t.id);
-  await flash(`İhale (${code("IH", t.no)}) yayınlandı. ${suppliers.length} tedarikçiye bildirim gönderildi.`);
+  const feeMsg = await recordFee(fee, u.id, code("IH", t.no));
+  await audit(u, "tender.create", "Tender", t.id, { fee: fee.amount });
+  await flash(`İhale (${code("IH", t.no)}) yayınlandı. ${suppliers.length} tedarikçiye bildirim gönderildi.${feeMsg}`);
   redirect(`/firma/ihaleler/${t.id}`);
 });
 
@@ -135,12 +138,15 @@ export const submitBidAction = action(async (fd) => {
   const total = Math.round(v.unitPrice * t.quantity * 100) / 100;
   const data = { unitPrice: v.unitPrice, totalPrice: total, leadTimeDays: v.leadTimeDays, productSpecs: v.productSpecs, paymentTerms: v.paymentTerms, notes: v.notes, status: "SUBMITTED" as const, createdById: u.id };
   const existing = await db.tenderBid.findUnique({ where: { tenderId_supplierId: { tenderId: t.id, supplierId: u.company.id } } });
+  // İşlem ücreti yalnızca ilk teklifte alınır; güncellemeler ücretsizdir.
+  const fee = existing ? null : await prepareFee(u.company.id, "tenderBidFee");
   const bid = existing
     ? await db.tenderBid.update({ where: { id: existing.id }, data })
     : await db.tenderBid.create({ data: { ...data, tenderId: t.id, supplierId: u.company.id } });
   if (!existing) await notifyCompany(t.buyerId, "İhalenize yeni teklif geldi", `${code("IH", t.no)} – ${t.title} (teklif detayları son tarihten sonra görünür)`, `/firma/ihaleler/${t.id}`);
-  await audit(u, existing ? "tender.bid_update" : "tender.bid", "TenderBid", bid.id, { tenderId: t.id });
-  return existing ? "Teklifiniz güncellendi." : "Teklifiniz kapalı zarf olarak iletildi.";
+  const feeMsg = fee ? await recordFee(fee, u.id, code("IH", t.no)) : "";
+  await audit(u, existing ? "tender.bid_update" : "tender.bid", "TenderBid", bid.id, { tenderId: t.id, fee: fee?.amount ?? 0 });
+  return existing ? "Teklifiniz güncellendi." : `Teklifiniz kapalı zarf olarak iletildi.${feeMsg}`;
 });
 
 export const withdrawBidAction = action(async (fd) => {

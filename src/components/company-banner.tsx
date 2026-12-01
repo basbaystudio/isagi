@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Company } from "@prisma/client";
 
-export function CompanyStatusBanner({ company, base, subscriptionPending, announcement }: { company: Company; base: string; subscriptionPending: boolean; announcement?: string }) {
+export function CompanyStatusBanner({ company, base, subscriptionPending, trialDaysLeft, announcement }: { company: Company; base: string; subscriptionPending: boolean; trialDaysLeft?: number; announcement?: string }) {
   const msgs: { tone: string; text: React.ReactNode }[] = [];
   if (announcement) msgs.push({ tone: "bg-navy-800 text-white", text: announcement });
   const s = company.status;
@@ -12,7 +12,9 @@ export function CompanyStatusBanner({ company, base, subscriptionPending, announ
   if (s === "REJECTED")
     msgs.push({ tone: "bg-red-50 text-red-800 border-b border-red-200", text: <>Firma başvurunuz reddedildi{company.statusNote ? `: “${company.statusNote}”` : "."} Belgelerinizi güncelleyerek yeniden incelemeye gönderebilirsiniz. <Link className="font-semibold underline" href={`${base}/profil`}>Firma bilgileri</Link></> });
   if (subscriptionPending)
-    msgs.push({ tone: "bg-sky-50 text-sky-900 border-b border-sky-200", text: <>Üyelik ödemeniz henüz onaylanmadı. <Link className="font-semibold underline" href={`${base}/${base === "/firma" ? "uyelik" : "abonelik"}`}>Ödeme bilgileri</Link></> });
+    msgs.push({ tone: "bg-sky-50 text-sky-900 border-b border-sky-200", text: <>Aktif üyeliğiniz yok veya ödemeniz henüz onaylanmadı; ticari işlemler için üyeliğinizi aktifleştirin. <Link className="font-semibold underline" href={`${base}/${base === "/firma" ? "uyelik" : "abonelik"}`}>Ödeme bilgileri</Link></> });
+  if (trialDaysLeft !== undefined && trialDaysLeft <= 7)
+    msgs.push({ tone: "bg-emerald-50 text-emerald-900 border-b border-emerald-200", text: <>Ücretsiz deneme sürenizin bitmesine {trialDaysLeft} gün kaldı. <Link className="font-semibold underline" href={`${base}/${base === "/firma" ? "uyelik" : "abonelik"}`}>Paketinizi seçin</Link></> });
   if (!msgs.length) return null;
   return (
     <div>

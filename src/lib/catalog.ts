@@ -14,7 +14,7 @@ export const productCardInclude = {
   images: { take: 1, orderBy: { sortOrder: "asc" as const } },
   priceTiers: { orderBy: { minQty: "asc" as const } },
   category: { include: { parent: true } },
-  supplier: { select: { id: true, name: true, city: true, status: true, rating: true, ratingCount: true, isDemo: true } },
+  supplier: { select: { id: true, name: true, city: true, status: true, rating: true, ratingCount: true, isDemo: true, isPremium: true } },
 } satisfies Prisma.ProductInclude;
 
 export type ProductCardData = Prisma.ProductGetPayload<{ include: typeof productCardInclude }>;

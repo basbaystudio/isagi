@@ -11,6 +11,7 @@ import { assertLimit, companyBalance, currentSubscription } from "@/lib/subscrip
 import { BUYER_STAFF_PERMISSIONS, SUPPLIER_STAFF_PERMISSIONS, isBuyerRole, isAdminRole } from "@/lib/permissions";
 import { code, formatTL, toNum } from "@/lib/format";
 import { daysBetween, isRangeAvailable } from "@/lib/ads";
+import { inTrial, syncPremium } from "@/lib/fees";
 
 const tempPassword = () => `Isg-${crypto.randomBytes(6).toString("base64url")}9`;
 
@@ -151,17 +152,26 @@ export const requestPackageChangeAction = action(async (fd) => {
   const u = await requireCompanyUser("owner");
   const pkg = await db.package.findFirst({ where: { id: reqStr(fd, "packageId"), isActive: true } });
   if (!pkg) throw new UserError("Paket bulunamadı.");
+  if (pkg.audience !== "BOTH" && pkg.audience !== u.company.type) throw new UserError("Bu paket firma türünüz için uygun değil.");
+  const cycle = str(fd, "cycle") === "YEARLY" ? "YEARLY" : "MONTHLY";
+  const periodFee = cycle === "YEARLY" ? pkg.yearlyFee : pkg.monthlyFee;
   const cur = await currentSubscription(u.company.id);
-  if (cur?.packageId === pkg.id) throw new UserError("Zaten bu pakettesiniz.");
-  // Mevcut aktif abonelik varsa kurulum ücreti tekrar alınmaz.
+  if (cur?.packageId === pkg.id && cur.billingCycle === cycle) throw new UserError("Zaten bu paketi ve ödeme dönemini kullanıyorsunuz.");
+  // Deneme süresindeyken paket değişikliği anında uygulanır (ödeme alınmadığı için).
+  if (cur && inTrial(cur)) {
+    await db.subscription.update({ where: { id: cur.id }, data: { packageId: pkg.id, billingCycle: cycle, monthlyFeeAmount: pkg.monthlyFee, periodFeeAmount: periodFee, setupFeeAmount: pkg.setupFee } });
+    await syncPremium(u.company.id);
+    await audit(u, "subscription.trial_change", "Company", u.company.id, { package: pkg.name, cycle });
+    return `Deneme süreniz boyunca ${pkg.name} paketini kullanıyorsunuz.`;
+  }
   const hadSetup = await db.subscription.findFirst({ where: { companyId: u.company.id, setupFeePaid: true } });
   await db.subscription.updateMany({ where: { companyId: u.company.id, status: "PENDING_PAYMENT" }, data: { status: "CANCELLED", cancelledAt: new Date() } });
   await db.subscription.create({
-    data: { companyId: u.company.id, packageId: pkg.id, status: "PENDING_PAYMENT", setupFeeAmount: hadSetup ? 0 : pkg.setupFee, setupFeePaid: !!hadSetup, monthlyFeeAmount: pkg.monthlyFee },
+    data: { companyId: u.company.id, packageId: pkg.id, status: "PENDING_PAYMENT", billingCycle: cycle, setupFeeAmount: hadSetup ? 0 : pkg.setupFee, setupFeePaid: !!hadSetup || Number(pkg.setupFee) === 0, monthlyFeeAmount: pkg.monthlyFee, periodFeeAmount: periodFee },
   });
-  await notifyAdmins("Paket değişikliği talebi", `${u.company.name} → ${pkg.name}`, "/admin/abonelikler");
-  await audit(u, "subscription.change_request", "Company", u.company.id, { package: pkg.name });
-  return "Paket değişikliği talebiniz oluşturuldu. Ödeme onayı sonrası yeni paketiniz aktifleşecektir.";
+  await notifyAdmins("Paket değişikliği / aktivasyon talebi", `${u.company.name} → ${pkg.name} (${cycle === "YEARLY" ? "yıllık" : "aylık"})`, "/admin/abonelikler");
+  await audit(u, "subscription.change_request", "Company", u.company.id, { package: pkg.name, cycle });
+  return `${pkg.name} (${cycle === "YEARLY" ? "yıllık" : "aylık"}) talebiniz oluşturuldu. Havale/EFT ödemeniz onaylandığında paketiniz aktifleşecektir.`;
 });
 
 // ───────── Destek ─────────

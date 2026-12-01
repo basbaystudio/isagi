@@ -1,7 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { requireSupplierPage } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { Card, PageHeader, StatCard } from "@/components/ui";
+import Link from "next/link";
+import { Card, Notice, PageHeader, PremiumBadge, StatCard } from "@/components/ui";
 import { BarSeries, LineSeries } from "@/components/charts";
 import { formatNumber, formatPercent, formatTL } from "@/lib/format";
 import { monthly } from "@/lib/stats";
@@ -32,7 +33,7 @@ export default async function Reports() {
   const clk = adStats._sum.clicks ?? 0;
   return (
     <>
-      <PageHeader title="Performans Raporlarım" description="Son 6 ayın satış ve teklif performansı." />
+      <PageHeader title="Performans Raporlarım" description="Son 6 ayın satış ve teklif performansı." actions={u.company.isPremium ? <PremiumBadge label="Premium raporlar" /> : undefined} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Profil görüntülenme" value={formatNumber(u.company.profileViews)} />
         <StatCard label="Ürün görüntülenme" value={formatNumber(prodViews._sum.views)} />
@@ -43,6 +44,9 @@ export default async function Reports() {
         <StatCard label="Reklam harcaması" value={formatTL(adStats._sum.totalPrice)} />
         <StatCard label="Puan" value={u.company.rating ? u.company.rating.toFixed(1) : "—"} hint={`${u.company.ratingCount} değerlendirme`} />
       </div>
+      {!u.company.isPremium ? (
+        <div className="mt-6"><Notice tone="info" title="Grafikli performans raporları Premium pakette">Aylık teklif hunisi, satış grafikleri ve ürün bazlı ilgi analizi Toptancı Premium paketine dahildir. <Link href="/toptanci/abonelik" className="font-semibold underline">Paketleri karşılaştır</Link></Notice></div>
+      ) : (<>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card title="Teklif hunisi (aylık adet)"><LineSeries data={trend} x="ay" series={[{ key: "talep", label: "Gelen talep" }, { key: "teklif", label: "Verilen teklif" }, { key: "siparis", label: "Sipariş" }]} /></Card>
         <Card title="Teslim edilen satış tutarı (aylık)"><BarSeries data={revM.map((m) => ({ ay: m.label, tutar: m.value }))} x="ay" series={[{ key: "tutar", label: "Satış" }]} money /></Card>
@@ -53,6 +57,7 @@ export default async function Reports() {
           <tbody>{topProducts.map((p) => <tr key={p.name}><td>{p.name}</td><td>{formatNumber(p.views)}</td><td>{p._count.rfqs}</td><td>{p._count.orders}</td></tr>)}</tbody>
         </table>
       </Card>
+      </>)}
     </>
   );
 }
