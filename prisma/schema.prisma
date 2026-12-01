@@ -1,0 +1,948 @@
+// ISAGI - B2B Tedarik Platformu veri modeli
+// Para alanları Decimal(14,2) TL olarak tutulur.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Kimlik & Yetki ─────────────────────────
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN_STAFF
+  BUYER_OWNER
+  BUYER_STAFF
+  SUPPLIER_OWNER
+  SUPPLIER_STAFF
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  phone        String?
+  title        String?
+  role         Role
+  permissions  String[]  @default([])
+  isActive     Boolean   @default(true)
+  companyId    String?
+  company      Company?  @relation(fields: [companyId], references: [id])
+  lastLoginAt  DateTime?
+  failedLogins Int       @default(0)
+  lockedUntil  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions      Session[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  messages      Message[]
+  tickets       SupportTicket[]
+  ticketReplies TicketMessage[]
+
+  @@index([companyId])
+  @@index([role])
+}
+
+model Session {
+  id        String   @id // SHA-256(token)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ───────────────────────── Firma ─────────────────────────
+
+enum CompanyType {
+  BUYER
+  SUPPLIER
+}
+
+enum CompanyStatus {
+  NEW
+  IN_REVIEW
+  DOCS_REQUESTED
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum RiskLevel {
+  NORMAL
+  ATTENTION
+  HIGH
+  UNDER_REVIEW
+}
+
+model Company {
+  id             String        @id @default(cuid())
+  no             Int           @unique @default(autoincrement())
+  type           CompanyType
+  name           String
+  slug           String        @unique
+  taxNumber      String
+  taxOffice      String?
+  description    String?
+  sectors        String[]      @default([])
+  serviceRegions String[]      @default([])
+  city           String?
+  address        String?
+  phone          String?
+  email          String?
+  website        String?
+  foundedYear    Int?
+  employeeCount  String?
+  logoFileId     String?       @unique
+  logoFile       StoredFile?   @relation("CompanyLogo", fields: [logoFileId], references: [id])
+  status         CompanyStatus @default(NEW)
+  statusNote     String?
+  riskLevel      RiskLevel     @default(NORMAL)
+  rating         Float         @default(0)
+  ratingCount    Int           @default(0)
+  profileViews   Int           @default(0)
+  isDemo         Boolean       @default(false)
+  approvedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  users         User[]
+  documents     CompanyDocument[]
+  statusHistory CompanyStatusHistory[]
+  products      Product[]
+  files         StoredFile[]           @relation("FileOwner")
+  favorites     Favorite[]             @relation("FavOwner")
+  favoritedBy   Favorite[]             @relation("FavSupplier")
+
+  rfqsAsBuyer      QuoteRequest[]  @relation("RfqBuyer")
+  rfqsAsSupplier   QuoteRequest[]  @relation("RfqSupplier")
+  quotes           Quote[]
+  samplesAsBuyer   SampleRequest[] @relation("SampleBuyer")
+  samplesAsSupplier SampleRequest[] @relation("SampleSupplier")
+  ordersAsBuyer    Order[]         @relation("OrderBuyer")
+  ordersAsSupplier Order[]         @relation("OrderSupplier")
+  tenders          Tender[]
+  tenderBids       TenderBid[]
+  convAsBuyer      Conversation[]  @relation("ConvBuyer")
+  convAsSupplier   Conversation[]  @relation("ConvSupplier")
+  notifications    Notification[]
+  subscriptions    Subscription[]
+  transactions     Transaction[]
+  adCampaigns      AdCampaign[]
+  riskEvents       RiskEvent[]
+  riskAppeals      RiskAppeal[]
+  complaintsFiled  Complaint[]     @relation("ComplaintReporter")
+  complaintsAgainst Complaint[]    @relation("ComplaintTarget")
+  reviewsGiven     Review[]        @relation("ReviewBuyer")
+  reviewsReceived  Review[]        @relation("ReviewSupplier")
+  tickets          SupportTicket[]
+
+  @@index([type, status])
+}
+
+model CompanyDocument {
+  id         String     @id @default(cuid())
+  companyId  String
+  company    Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  docType    String // Vergi levhası, Ticaret sicil gazetesi, İmza sirküleri, ...
+  fileId     String     @unique
+  file       StoredFile @relation(fields: [fileId], references: [id])
+  createdAt  DateTime   @default(now())
+}
+
+model CompanyStatusHistory {
+  id         String        @id @default(cuid())
+  companyId  String
+  company    Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  fromStatus CompanyStatus?
+  toStatus   CompanyStatus
+  note       String?
+  actorId    String?
+  actorName  String?
+  createdAt  DateTime      @default(now())
+
+  @@index([companyId])
+}
+
+// ───────────────────────── Dosya ─────────────────────────
+
+enum FileVisibility {
+  PUBLIC // ürün görseli, logo, reklam görseli
+  AUTHENTICATED // giriş yapmış kullanıcılar (ihale ekleri)
+  PRIVATE // sadece sahibi firma + yetkili admin (firma belgeleri)
+}
+
+model StoredFile {
+  id             String         @id @default(cuid())
+  ownerCompanyId String?
+  ownerCompany   Company?       @relation("FileOwner", fields: [ownerCompanyId], references: [id])
+  uploadedById   String?
+  purpose        String
+  visibility     FileVisibility
+  originalName   String
+  mimeType       String
+  size           Int
+  storageKey     String         @unique
+  createdAt      DateTime       @default(now())
+
+  companyLogo      Company?          @relation("CompanyLogo")
+  companyDocument  CompanyDocument?
+  productImage     ProductImage?
+  tenderAttachment TenderAttachment?
+  adCampaign       AdCampaign?
+}
+
+// ───────────────────────── Katalog ─────────────────────────
+
+model Category {
+  id          String     @id @default(cuid())
+  name        String
+  slug        String     @unique
+  description String?
+  icon        String?
+  parentId    String?
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryTree")
+  sortOrder   Int        @default(0)
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+
+  products Product[]
+  tenders  Tender[]
+  adSlots  AdSlot[]
+
+  @@index([parentId])
+}
+
+enum ProductStatus {
+  ACTIVE
+  PASSIVE
+  REMOVED // admin tarafından yayından kaldırıldı
+}
+
+model Product {
+  id          String        @id @default(cuid())
+  no          Int           @unique @default(autoincrement())
+  supplierId  String
+  supplier    Company       @relation(fields: [supplierId], references: [id])
+  categoryId  String
+  category    Category      @relation(fields: [categoryId], references: [id])
+  name        String
+  description String
+  specs       Json          @default("[]") // [{key, value}]
+  variations  Json          @default("[]") // [{name, options: string[]}]
+  stock       Int           @default(0)
+  unit        String
+  moq         Int           @default(1)
+  regions     String[]      @default([])
+  status      ProductStatus @default(ACTIVE)
+  removedNote String?
+  views       Int           @default(0)
+  isDemo      Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  images     ProductImage[]
+  priceTiers PriceTier[]
+  rfqs       QuoteRequest[]
+  samples    SampleRequest[]
+  orders     Order[]
+  favorites  Favorite[]
+  ads        AdCampaign[]
+
+  @@index([supplierId])
+  @@index([categoryId])
+  @@index([status])
+}
+
+model ProductImage {
+  id        String     @id @default(cuid())
+  productId String
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  fileId    String     @unique
+  file      StoredFile @relation(fields: [fileId], references: [id])
+  sortOrder Int        @default(0)
+}
+
+model PriceTier {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  minQty    Int
+  unitPrice Decimal @db.Decimal(14, 2)
+
+  @@unique([productId, minQty])
+}
+
+model Favorite {
+  id         String   @id @default(cuid())
+  companyId  String
+  company    Company  @relation("FavOwner", fields: [companyId], references: [id], onDelete: Cascade)
+  productId  String?
+  product    Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  supplierId String?
+  supplier   Company? @relation("FavSupplier", fields: [supplierId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([companyId, productId])
+  @@unique([companyId, supplierId])
+}
+
+// ───────────────────────── Teklif ─────────────────────────
+
+enum RfqStatus {
+  PENDING
+  QUOTED
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CONVERTED
+}
+
+model QuoteRequest {
+  id             String    @id @default(cuid())
+  no             Int       @unique @default(autoincrement())
+  buyerId        String
+  buyer          Company   @relation("RfqBuyer", fields: [buyerId], references: [id])
+  supplierId     String
+  supplier       Company   @relation("RfqSupplier", fields: [supplierId], references: [id])
+  productId      String?
+  product        Product?  @relation(fields: [productId], references: [id])
+  createdById    String?
+  title          String
+  quantity       Int
+  unit           String
+  targetPrice    Decimal?  @db.Decimal(14, 2)
+  deliveryRegion String
+  neededBy       DateTime?
+  notes          String?
+  status         RfqStatus @default(PENDING)
+  expiresAt      DateTime
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  quotes Quote[]
+
+  @@index([buyerId, status])
+  @@index([supplierId, status])
+}
+
+enum QuoteStatus {
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  WITHDRAWN
+  CONVERTED
+}
+
+model Quote {
+  id           String       @id @default(cuid())
+  no           Int          @unique @default(autoincrement())
+  requestId    String
+  request      QuoteRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  supplierId   String
+  supplier     Company      @relation(fields: [supplierId], references: [id])
+  createdById  String?
+  unitPrice    Decimal      @db.Decimal(14, 2)
+  totalPrice   Decimal      @db.Decimal(14, 2)
+  leadTimeDays Int
+  paymentTerms String
+  validUntil   DateTime
+  notes        String?
+  status       QuoteStatus  @default(SENT)
+  respondedAt  DateTime?
+  // Alıcı kabul ettiği tekliften sonradan vazgeçtiyse (risk sinyali)
+  buyerCancelledAt DateTime?
+  buyerCancelReason String?
+  createdAt    DateTime     @default(now())
+
+  orders Order[]
+
+  @@index([supplierId])
+}
+
+// ───────────────────────── Numune ─────────────────────────
+
+enum SampleStatus {
+  CREATED
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  SHIPPED
+  DELIVERED
+  FEEDBACK_PENDING
+  COMPLETED
+}
+
+model SampleRequest {
+  id             String       @id @default(cuid())
+  no             Int          @unique @default(autoincrement())
+  buyerId        String
+  buyer          Company      @relation("SampleBuyer", fields: [buyerId], references: [id])
+  supplierId     String
+  supplier       Company      @relation("SampleSupplier", fields: [supplierId], references: [id])
+  productId      String
+  product        Product      @relation(fields: [productId], references: [id])
+  createdById    String?
+  quantity       Int
+  address        String
+  notes          String?
+  status         SampleStatus @default(CREATED)
+  supplierNote   String?
+  trackingInfo   String?
+  feedback       String?
+  feedbackRating Int?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([buyerId])
+  @@index([supplierId])
+}
+
+// ───────────────────────── Sipariş ─────────────────────────
+
+enum OrderStatus {
+  CREATED
+  PENDING_APPROVAL
+  APPROVED
+  PREPARING
+  SHIPPED
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+model Order {
+  id                String      @id @default(cuid())
+  no                Int         @unique @default(autoincrement())
+  buyerId           String
+  buyer             Company     @relation("OrderBuyer", fields: [buyerId], references: [id])
+  supplierId        String
+  supplier          Company     @relation("OrderSupplier", fields: [supplierId], references: [id])
+  productId         String?
+  product           Product?    @relation(fields: [productId], references: [id])
+  quoteId           String?
+  quote             Quote?      @relation(fields: [quoteId], references: [id])
+  tenderBidId       String?     @unique
+  tenderBid         TenderBid?  @relation(fields: [tenderBidId], references: [id])
+  createdById       String?
+  productName       String
+  quantity          Int
+  unit              String
+  unitPrice         Decimal     @db.Decimal(14, 2)
+  totalAmount       Decimal     @db.Decimal(14, 2)
+  deliveryAddress   String
+  estimatedDelivery DateTime?
+  paymentTerms      String
+  notes             String?
+  trackingInfo      String?
+  status            OrderStatus @default(PENDING_APPROVAL)
+  cancelReason      String?
+  cancelledBy       String? // BUYER | SUPPLIER | ADMIN
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  events OrderEvent[]
+  review Review?
+
+  @@index([buyerId, status])
+  @@index([supplierId, status])
+}
+
+model OrderEvent {
+  id        String       @id @default(cuid())
+  orderId   String
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OrderStatus
+  note      String?
+  actorName String?
+  createdAt DateTime     @default(now())
+
+  @@index([orderId])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  orderId    String   @unique
+  order      Order    @relation(fields: [orderId], references: [id])
+  buyerId    String
+  buyer      Company  @relation("ReviewBuyer", fields: [buyerId], references: [id])
+  supplierId String
+  supplier   Company  @relation("ReviewSupplier", fields: [supplierId], references: [id])
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+}
+
+// ───────────────────────── İhale ─────────────────────────
+
+enum TenderStatus {
+  OPEN
+  EVALUATION
+  AWARDED
+  CANCELLED
+}
+
+model Tender {
+  id                String       @id @default(cuid())
+  no                Int          @unique @default(autoincrement())
+  buyerId           String
+  buyer             Company      @relation(fields: [buyerId], references: [id])
+  createdById       String?
+  title             String
+  categoryId        String
+  category          Category     @relation(fields: [categoryId], references: [id])
+  description       String
+  specs             String?
+  quantity          Int
+  unit              String
+  deliveryRegion    String
+  deadline          DateTime
+  estimatedDelivery DateTime?
+  paymentTerms      String
+  specialTerms      String?
+  isSealed          Boolean      @default(true)
+  status            TenderStatus @default(OPEN)
+  awardedBidId      String?      @unique
+  awardNote         String?
+  cancelReason      String?
+  isDemo            Boolean      @default(false)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  attachments TenderAttachment[]
+  bids        TenderBid[]        @relation("TenderBids")
+  awardedBid  TenderBid?         @relation("AwardedBid", fields: [awardedBidId], references: [id])
+
+  @@index([status, deadline])
+}
+
+model TenderAttachment {
+  id       String     @id @default(cuid())
+  tenderId String
+  tender   Tender     @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  fileId   String     @unique
+  file     StoredFile @relation(fields: [fileId], references: [id])
+}
+
+enum BidStatus {
+  SUBMITTED
+  WON
+  LOST
+  WITHDRAWN
+}
+
+model TenderBid {
+  id           String    @id @default(cuid())
+  tenderId     String
+  tender       Tender    @relation("TenderBids", fields: [tenderId], references: [id], onDelete: Cascade)
+  supplierId   String
+  supplier     Company   @relation(fields: [supplierId], references: [id])
+  createdById  String?
+  unitPrice    Decimal   @db.Decimal(14, 2)
+  totalPrice   Decimal   @db.Decimal(14, 2)
+  leadTimeDays Int
+  productSpecs String
+  paymentTerms String?
+  notes        String?
+  status       BidStatus @default(SUBMITTED)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  wonTender Tender? @relation("AwardedBid")
+  order     Order?
+
+  @@unique([tenderId, supplierId])
+}
+
+// ───────────────────────── Mesajlaşma ─────────────────────────
+
+model Conversation {
+  id            String    @id @default(cuid())
+  buyerId       String
+  buyer         Company   @relation("ConvBuyer", fields: [buyerId], references: [id])
+  supplierId    String
+  supplier      Company   @relation("ConvSupplier", fields: [supplierId], references: [id])
+  subject       String
+  lastMessageAt DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  messages      Message[]
+
+  @@index([buyerId])
+  @@index([supplierId])
+}
+
+model Message {
+  id              String       @id @default(cuid())
+  conversationId  String
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId        String
+  sender          User         @relation(fields: [senderId], references: [id])
+  senderCompanyId String
+  body            String
+  readAt          DateTime?
+  createdAt       DateTime     @default(now())
+
+  @@index([conversationId])
+}
+
+// ───────────────────────── Bildirim ─────────────────────────
+
+model Notification {
+  id        String    @id @default(cuid())
+  companyId String? // firma bildirimi (firmanın tüm kullanıcıları görür)
+  company   Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId    String? // kişisel / admin bildirimi
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  forAdmins Boolean   @default(false)
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([companyId, readAt])
+  @@index([forAdmins, readAt])
+}
+
+// ───────────────────────── Üyelik & Finans ─────────────────────────
+
+enum PackageAudience {
+  BUYER
+  SUPPLIER
+  BOTH
+}
+
+model Package {
+  id          String          @id @default(cuid())
+  name        String
+  slug        String          @unique
+  description String?
+  audience    PackageAudience @default(BOTH)
+  setupFee    Decimal         @db.Decimal(14, 2)
+  monthlyFee  Decimal         @db.Decimal(14, 2)
+  features    String[]        @default([])
+  maxProducts Int             @default(50)
+  maxStaff    Int             @default(3)
+  maxRfqPerMonth Int          @default(50)
+  maxActiveTenders Int        @default(3)
+  isActive    Boolean         @default(true)
+  isFeatured  Boolean         @default(false)
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  subscriptions Subscription[]
+}
+
+model AddonService {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  price       Decimal  @db.Decimal(14, 2)
+  unit        String // tek seferlik, aylık, adet ...
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+enum SubscriptionStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  CANCELLED
+  EXPIRED
+}
+
+model Subscription {
+  id               String             @id @default(cuid())
+  companyId        String
+  company          Company            @relation(fields: [companyId], references: [id])
+  packageId        String
+  package          Package            @relation(fields: [packageId], references: [id])
+  status           SubscriptionStatus @default(PENDING_PAYMENT)
+  setupFeeAmount   Decimal            @db.Decimal(14, 2)
+  monthlyFeeAmount Decimal            @db.Decimal(14, 2)
+  setupFeePaid     Boolean            @default(false)
+  startDate        DateTime?
+  nextBillingDate  DateTime?
+  cancelledAt      DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([companyId, status])
+}
+
+enum TransactionType {
+  SETUP_FEE
+  SUBSCRIPTION
+  AD_PAYMENT
+  BALANCE_TOPUP
+  REFUND
+  ADJUSTMENT
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+// Bakiye = COMPLETED ve affectsBalance=true kayıtların toplamı.
+// Platform gelir kayıtları (kurulum/abonelik/reklam) "revenue" alanıyla raporlanır.
+model Transaction {
+  id             String            @id @default(cuid())
+  no             Int               @unique @default(autoincrement())
+  companyId      String
+  company        Company           @relation(fields: [companyId], references: [id])
+  type           TransactionType
+  amount         Decimal           @db.Decimal(14, 2) // bakiyeye etkisi (+/-)
+  revenue        Decimal           @default(0) @db.Decimal(14, 2) // platform geliri
+  affectsBalance Boolean           @default(true)
+  status         TransactionStatus @default(PENDING)
+  description    String
+  reference      String? // havale/EFT referansı vb.
+  subscriptionId String?
+  adCampaignId   String?
+  createdById    String?
+  processedById  String?
+  processedAt    DateTime?
+  createdAt      DateTime          @default(now())
+
+  @@index([companyId, status])
+  @@index([type, status])
+}
+
+// ───────────────────────── Reklam ─────────────────────────
+
+enum AdSlotType {
+  CATEGORY_TOP_BANNER
+  CATEGORY_INLINE
+  SPONSORED_PRODUCT
+  FEATURED_SUPPLIER
+  FEATURED_PRODUCT_LIST
+}
+
+model AdSlot {
+  id          String     @id @default(cuid())
+  name        String
+  type        AdSlotType
+  categoryId  String
+  category    Category   @relation(fields: [categoryId], references: [id])
+  pricePerDay Decimal    @db.Decimal(14, 2)
+  minDays     Int        @default(7)
+  maxDays     Int        @default(90)
+  capacity    Int        @default(1) // aynı anda yayınlanabilecek reklam sayısı
+  description String?
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+
+  campaigns AdCampaign[]
+  blocks    AdSlotBlock[]
+
+  @@unique([categoryId, type])
+}
+
+model AdSlotBlock {
+  id        String   @id @default(cuid())
+  slotId    String
+  slot      AdSlot   @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  startDate DateTime
+  endDate   DateTime
+  reason    String?
+  createdAt DateTime @default(now())
+}
+
+enum AdStatus {
+  PENDING_REVIEW
+  APPROVED // onaylandı, başlangıç tarihi bekleniyor
+  REJECTED
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+model AdCampaign {
+  id              String      @id @default(cuid())
+  no              Int         @unique @default(autoincrement())
+  slotId          String
+  slot            AdSlot      @relation(fields: [slotId], references: [id])
+  supplierId      String
+  supplier        Company     @relation(fields: [supplierId], references: [id])
+  productId       String?
+  product         Product?    @relation(fields: [productId], references: [id])
+  title           String
+  headline        String?
+  creativeFileId  String?     @unique
+  creativeFile    StoredFile? @relation(fields: [creativeFileId], references: [id])
+  startDate       DateTime
+  endDate         DateTime
+  days            Int
+  totalPrice      Decimal     @db.Decimal(14, 2)
+  status          AdStatus    @default(PENDING_REVIEW)
+  rejectionReason String?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  impressions     Int         @default(0)
+  clicks          Int         @default(0)
+  isDemo          Boolean     @default(false)
+  createdAt       DateTime    @default(now())
+
+  stats AdDailyStat[]
+
+  @@index([slotId, status])
+  @@index([supplierId])
+}
+
+model AdDailyStat {
+  id          String     @id @default(cuid())
+  campaignId  String
+  campaign    AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  date        DateTime   @db.Date
+  impressions Int        @default(0)
+  clicks      Int        @default(0)
+
+  @@unique([campaignId, date])
+}
+
+// ───────────────────────── Risk & Güven ─────────────────────────
+
+model RiskEvent {
+  id            String     @id @default(cuid())
+  companyId     String
+  company       Company    @relation(fields: [companyId], references: [id])
+  previousLevel RiskLevel
+  newLevel      RiskLevel
+  reason        String
+  evidence      String?
+  signals       String[]   @default([])
+  actorId       String
+  actorName     String
+  createdAt     DateTime   @default(now())
+
+  appeals RiskAppeal[]
+
+  @@index([companyId])
+}
+
+enum AppealStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+}
+
+model RiskAppeal {
+  id           String       @id @default(cuid())
+  companyId    String
+  company      Company      @relation(fields: [companyId], references: [id])
+  riskEventId  String
+  riskEvent    RiskEvent    @relation(fields: [riskEventId], references: [id])
+  message      String
+  status       AppealStatus @default(OPEN)
+  response     String?
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime     @default(now())
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_REVIEW
+  VERIFIED
+  DISMISSED
+  RESOLVED
+}
+
+model Complaint {
+  id                String          @id @default(cuid())
+  no                Int             @unique @default(autoincrement())
+  reporterCompanyId String
+  reporter          Company         @relation("ComplaintReporter", fields: [reporterCompanyId], references: [id])
+  targetCompanyId   String
+  target            Company         @relation("ComplaintTarget", fields: [targetCompanyId], references: [id])
+  reporterUserId    String?
+  subject           String
+  description       String
+  relatedRef        String?
+  status            ComplaintStatus @default(OPEN)
+  resolution        String?
+  handledById       String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+}
+
+// ───────────────────────── Destek ─────────────────────────
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  ANSWERED
+  CLOSED
+}
+
+model SupportTicket {
+  id        String       @id @default(cuid())
+  no        Int          @unique @default(autoincrement())
+  companyId String?
+  company   Company?     @relation(fields: [companyId], references: [id])
+  userId    String
+  user      User         @relation(fields: [userId], references: [id])
+  subject   String
+  category  String
+  priority  String       @default("NORMAL")
+  status    TicketStatus @default(OPEN)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  messages TicketMessage[]
+}
+
+model TicketMessage {
+  id        String        @id @default(cuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User          @relation(fields: [authorId], references: [id])
+  isStaff   Boolean       @default(false)
+  body      String
+  createdAt DateTime      @default(now())
+}
+
+// ───────────────────────── Sistem ─────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  actorEmail String?
+  actorRole  String?
+  companyId  String?
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}

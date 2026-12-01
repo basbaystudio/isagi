@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-950: #061226;
+  --color-navy-900: #0b1f3a;
+  --color-navy-800: #112b50;
+  --color-navy-700: #1a3d6e;
+  --color-navy-600: #24518f;
+  --color-navy-500: #3466ad;
+  --color-navy-200: #c5d3e8;
+  --color-navy-100: #e3eaf5;
+  --color-navy-50: #f2f5fa;
+  --color-brand-700: #c2500f;
+  --color-brand-600: #e05a12;
+  --color-brand-500: #f26b1d;
+  --color-brand-200: #fbcfb0;
+  --color-brand-100: #fde8da;
+  --color-brand-50: #fff5ee;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-white text-slate-800 antialiased; }
+  h1, h2, h3 { @apply text-navy-900; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap; }
+  .btn-sm { @apply px-3 py-1.5 text-xs; }
+  .btn-primary { @apply bg-navy-900 text-white hover:bg-navy-800; }
+  .btn-accent { @apply bg-brand-500 text-white hover:bg-brand-600; }
+  .btn-success { @apply bg-emerald-600 text-white hover:bg-emerald-700; }
+  .btn-danger { @apply bg-red-600 text-white hover:bg-red-700; }
+  .btn-outline { @apply border border-slate-300 bg-white text-navy-900 hover:bg-slate-50; }
+  .btn-ghost { @apply text-navy-700 hover:bg-navy-50; }
+  .input { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-100 disabled:bg-slate-100; }
+  .input[aria-invalid="true"] { @apply border-red-400 ring-2 ring-red-100; }
+  .label { @apply mb-1 block text-sm font-medium text-slate-700; }
+  .hint { @apply mt-1 text-xs text-slate-500; }
+  .card { @apply rounded-xl border border-slate-200 bg-white; }
+  .card-pad { @apply p-5; }
+  .muted { @apply text-slate-500; }
+  .link { @apply font-medium text-navy-700 hover:text-brand-600 hover:underline; }
+  .tbl { @apply w-full text-left text-sm; }
+  .tbl th { @apply whitespace-nowrap bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .tbl td { @apply border-t border-slate-100 px-4 py-3 align-middle; }
+  .tbl tbody tr:hover { @apply bg-slate-50/60; }
+}
