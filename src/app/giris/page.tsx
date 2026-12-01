@@ -33,9 +33,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         Hesabınız yok mu? <Link href={`/kayit?tur=${isSupplier ? "SUPPLIER" : "BUYER"}`} className="link">{isSupplier ? "Toptancı olarak başvurun" : "Firma olarak başvurun"}</Link>
       </p>
       <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-xs text-slate-600">
-        <p className="font-semibold">Yatırımcı demosu hesabı</p>
-        <p className="mt-1"><code>{isSupplier ? "tedarikci@demo.isagi.local" : "alici@demo.isagi.local"}</code></p>
-        <p className="mt-1 text-slate-500">Şifreler kaynak kodda tutulmaz; kurulumda oluşturulan <code>.demo-credentials.txt</code> dosyasında yer alır.</p>
+        <p className="font-semibold">Demo hesapları</p>
+        <p className="mt-1"><code>{isSupplier ? "yaylasut@demo.isagi.local" : "deneme@isagi.local"}</code></p>
+        <p><code>{isSupplier ? "tedarikci@demo.isagi.local" : "alici@demo.isagi.local"}</code></p>
+        <p className="mt-1 text-slate-500">Demo şifresi platform yöneticisinden alınır (kaynak kodda tutulmaz).</p>
       </div>
     </AuthCard>
   );

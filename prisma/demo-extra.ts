@@ -137,6 +137,18 @@ async function main() {
     console.log(`[demo-extra] ${s.name} eklendi (${prodIds.length} ürün, ${agg._count} değerlendirme).`);
   }
 
+  // Demo hesaplarının şifresini DEMO_PASSWORD ile eşitle ve kilitleri aç (yalnızca demo alan adları)
+  const demoUsers = await db.user.findMany({ where: { OR: [{ email: { endsWith: "@demo.isagi.local" } }, { email: "deneme@isagi.local" }] } });
+  for (const u of demoUsers)
+    if (!(await bcrypt.compare(pw, u.passwordHash)) || u.lockedUntil || u.failedLogins)
+      await db.user.update({ where: { id: u.id }, data: { passwordHash: hash, failedLogins: 0, lockedUntil: null } });
+  // Süper Admin şifresi yalnızca SUPER_ADMIN_SYNC=1 ise ortam değişkeniyle eşitlenir (demo ortamı için)
+  if (process.env.SUPER_ADMIN_SYNC === "1" && process.env.SUPER_ADMIN_PASSWORD) {
+    const sa = await db.user.findFirst({ where: { role: "SUPER_ADMIN" } });
+    if (sa && (!(await bcrypt.compare(process.env.SUPER_ADMIN_PASSWORD, sa.passwordHash)) || sa.lockedUntil))
+      await db.user.update({ where: { id: sa.id }, data: { passwordHash: await bcrypt.hash(process.env.SUPER_ADMIN_PASSWORD, 10), failedLogins: 0, lockedUntil: null } });
+  }
+
   // Kullanıcının deneme amaçlı kullanacağı alıcı firma
   const trialSlug = "deneme-alici-firma-demo";
   if (!(await db.company.findUnique({ where: { slug: trialSlug } }))) {
